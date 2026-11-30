@@ -158,3 +158,26 @@ describe('补记钱包现金(更新当天、更新之前花的)', () => {
     expect(walletNowOf(led([old, late], A))).toBe(5000);
   });
 });
+
+describe('代购回款:收到现金 / 转入ゆうちょ', () => {
+  it('收到现金加进钱包,不加进ゆうちょ', () => {
+    const A = assets({
+      cashSS: { val: 100000, upd: '2026-11-30' },
+      cashW: { val: 5000, upd: '2026-11-30', ex: [] },
+      inc: [
+        { id: 1, amt: 2000, method: '', date: '2026-12-01', px: 1, dst: 'cash' } as Tx,
+        { id: 2, amt: 3000, method: '', date: '2026-12-01', px: 1 } as Tx,
+      ],
+    });
+    const L = led([], A);
+    expect(walletNowOf(L)).toBe(7000);
+    expect(cashNowOf(L, yen)).toBe(100000 + 3000 + 7000);
+  });
+  it('更新钱包现金当天、更新前就收到的,放进 ex 后不重复加', () => {
+    const A = assets({
+      cashW: { val: 5000, upd: '2026-11-30', ex: [9] },
+      inc: [{ id: 9, amt: 2000, method: '', date: '2026-11-30', dst: 'cash' } as Tx],
+    });
+    expect(walletNowOf(led([], A))).toBe(5000);
+  });
+});
