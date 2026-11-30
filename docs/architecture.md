@@ -30,7 +30,7 @@ flowchart LR
 
 | 层 | 路径 | 特点 |
 |---|---|---|
-| 纯函数核心 | `src/core/ledger.ts` `dedupe.ts` `rakuten.ts` | 不碰 DOM、不碰全局变量,输入输出明确,有单元测试 |
+| 纯函数核心 | `src/core/ledger.ts` `dedupe.ts` `rakuten.ts` `category.ts` `csv.ts` | 不碰 DOM、不碰全局变量,输入输出明确,有单元测试 |
 | 同步与加密 | `src/sync/merge.ts` `crypto.ts` | 三方合并、PBKDF2 + AES-GCM,有单元测试 |
 | 多语言 | `src/i18n/translate.ts` | 中 / 英 / 日词典和翻译引擎 |
 | UI 与状态 | `src/app.ts` | 模板字符串渲染 + 全局状态;对核心只留一行包装(如 `const flow=()=>flowOf(LD())`) |

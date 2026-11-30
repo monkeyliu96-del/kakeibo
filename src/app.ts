@@ -5,6 +5,8 @@ import {rkParse} from './core/rakuten';
 import {AUTOR,dd,mkey,nkey,SUBRE,matchManual as matchManualIn,stmtLast as stmtLastIn,stmtOf as stmtOfIn,dedupAutoIds,incDup as incDupIn,dupCharges as dupChargesIn} from './core/dedupe';
 import {sum,prevM,CARD_DAY,isCredit,CARDS,bmOf,flowOf,stockOf,unpaidCardOf,cashSSmOf,afterSSOf,walletNowOf,ppMOf,cashNowOf,totalOf} from './core/ledger';
 import {b64e,b64d,deriveKey,encryptDoc,decryptDoc} from './sync/crypto';
+import {INV_CAT,INVRE,guessCat} from './core/category';
+import {parseCSV} from './core/csv';
 const FRESH=(()=>{try{return !localStorage.getItem('kakeibo.v1')&&!localStorage.getItem('kakeibo.cfg.v1')}catch(e){return true}})();
 const HK='kakeibo.hint.v1';
 const hintOn=()=>{try{return !localStorage.getItem(HK)}catch(e){return false}};
@@ -14,22 +16,9 @@ try{D=JSON.parse(localStorage.getItem(K)||'[]')}catch(e){D=[]}
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){toast('保存失败:浏览器禁止了本地存储')}dirty()};
 const CATS=['餐饮','日用品','交通','购物','娱乐','居住','医疗','其他'];
 const BASE=CATS.slice();
-const KW={
- '餐饮':/餐|饭|飯|厨|食|料理|焼肉|寿司|すし|うどん|そば|カレー|バーガー|ピザ|中華|定食|デリ|コープ|ソムオー|レストラン|キッチン|[ヘへ]ジャンク|五右衛門|セブン|ローソン|ファミリーマート|ファミマ|マクド|マック|吉野家|すき家|スキヤ|松屋|サイゼリヤ|ガスト|コメダ|ドトール|スタバ|スターバックス|カフェ|ラーメン|食堂|居酒屋|弁当|パン|ベーカリー|丼|とんかつ|かつや|唐揚|からあげ|餃子|ぎょうざ|鳥貴族|焼鳥|やきとり|ホルモン|しゃぶ|お好み|たこ焼|鉄板|ステーキ|グリル|ビストロ|トラットリア|ダイニング|酒場|ビアホール|珈琲|喫茶|COFFEE|CAFE|CAFFE|BAKERY|DINING|KITCHEN|RESTAURANT|BURGER|PIZZA|SUSHI|RAMEN|マクドナルド|モスバーガー|ケンタッキー|KFC|ロッテリア|フレッシュネス|バーガーキング|サブウェイ|SUBWAY|ミスタードーナツ|ミスド|クリスピー|サーティワン|ゴンチャ|タリーズ|TULLY|エクセルシオール|ベローチェ|星乃珈琲|プロント|ルノアール|なか卯|はなまる|丸亀|天下一品|一蘭|一風堂|日高屋|幸楽苑|リンガーハット|大戸屋|やよい軒|てんや|松のや|CoCo壱|ココイチ|ココス|ジョナサン|バーミヤン|夢庵|デニーズ|ロイヤルホスト|びっくりドンキー|いきなり!?ステーキ|スシロー|くら寿司|はま寿司|かっぱ寿司|王将|ほっともっと|オリジン弁当|ミニストップ|デイリーヤマザキ|NEWDAYS|ニューデイズ|セイコーマート|成城石井|まいばすけっと|ウーバーイーツ|UBER ?EATS|出前館|Wolt|フードコート|ドミノ|ピザーラ|ピザハット|銀だこ|ペッパーランチ|牛角|温野菜|焼肉ライク|叙々苑|磯丸|塚田農場|魚民|白木屋|笑笑|和民|串カツ|海鮮|ビュッフェ|バイキング/i,
- '日用品':/ドン・?キ|MEGAドン|ダイソー|ドラッグ|マツモトキヨシ|マツキヨ|ウエルシア|ニトリ|セリア|スーパー/,
- '交通':/JR|Suica|京成|スカイライナ|スイカ|PASMO|ICOCA|メトロ|電車|駅|新幹線|バス|タクシー|TAXI|UBER(?! ?EATS)|DIDI|GO タクシー|ガソリン|ENEOS|出光|コスモ石油|\bETC\b|高速|交通|航空|\bANA\b|\bJAL\b|PEACH|ジェットスター|ZIPAIR|AIRLINE|AIRWAYS/i,
- '购物':/Yahoo|Amazon|アマゾン|楽天(?!モバイル)|ユニクロ|ZOZO|ヨドバシ|ビックカメラ|OLIVE ?YOUNG/i,
- '娱乐':/歌広場|映画|ゲーム|Netflix|Spotify|カラオケ|APPLE COM BILL|ICLOUD/i,
- '居住':/家賃|電気|ガス|水道|NTT|ドコモ|ソフトバンク|楽天モバイル/,
- '医疗':/病院|クリニック|薬局|歯科/,
- /* 下面两个是自定义分类,只有你建了同名分类才会用到 */
- '学习':/英会話|イングリ|ゴガツコウ|語学|語学校|HELLOTALK|UDEMY|DUOLINGO|スクール/i,
- '旅游':/AGODA|アゴダ|TRIP\.COM|BOOKING\.COM|EXPEDIA|ホテル|HOTEL|旅館|\bOTA\b|空港|クウコウ|利用国(?!JPN)|GRAB|SOUVENIR/i};
 const isFix=x=>!!(x&&(x.rid||x.fix));
 const fixOf=s=>{s=(s||'').normalize('NFKC').trim();if(!s)return false;const h=D.slice().sort((p,q)=>q.id-p.id).find(x=>x.note===s);return !!(h&&h.fix)};
-/* 买加密货币、往证券账户入金 = 投资,不算消费 */
-const INV_CAT='投资',INVRE=/バイナンス|BINANCE|ビットフライヤー|BITFLYER|コインチェック|COINCHECK|GMOコイン|ビットバンク|BITBANK|SBI ?VC|楽天証券|SBI証券|PAYPAY証券|マネックス証券|松井証券|MOOMOO/i;
-const guess=s=>{s=(s||'').normalize('NFKC').trim();if(!s)return null;if(INVRE.test(s))return INV_CAT;const h=D.slice().sort((p,q)=>q.id-p.id).find(x=>x.note&&x.cat!=='其他'&&(x.note===s||(s.length>=2&&(x.note.includes(s)||s.includes(x.note)))));if(h)return h.cat;const s2=s.replace(/[・･\s\-－]/g,'');for(const c in KW)if((KW[c].test(s)||KW[c].test(s2))&&CATS.includes(c))return c;return null};
+const guess=s=>guessCat(s,D,CATS);
 const DEF_PM=[['paypay','PayPay','--pp'],['card','PayPay卡','--cd'],['rakuten','乐天卡','--cr'],['cash','现金','--cs']];
 const PMCOL=['--pp','--cd','--cr','--cs','--c5','--c6','--c7','--c8'];
 let PM=null;
@@ -739,7 +728,6 @@ function applyRi(){let ch=false;
    if(!A.inc.some(x=>x.rid===rid&&x.date.startsWith(mm)))A.inc.push({id:nid(),amt:S.amt,note:S.name,date:d,rid});S.last=mm;ch=true}});
  if(ch)saveA();return ch}
 try{applyRi()}catch(e){}
-const parseCSV=t=>{const rows=[];let r=[],c='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}else if(ch==='"')q=true;else if(ch===','){r.push(c);c=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;r.push(c);c='';if(r.some(x=>x!==''))rows.push(r);r=[]}else c+=ch}r.push(c);if(r.some(x=>x!==''))rows.push(r);return rows};
 /* 导入时和手动记录对账:同日+同金额+同支付方式 → 自动合并;同日同金额(方式不同)或相差一天 → 让你确认 */
 const matchManual=(date,amt,method,claimed)=>matchManualIn(D,date,amt,method,claimed);
 function linkManual(z,ref,note){z.ref=ref;if(!z.note)z.note=note}

@@ -8,7 +8,7 @@
 - 无自建服务器:前端静态托管,后端用 Supabase,数据按行级权限隔离
 - 三方合并同步 + 乐观锁:多设备同时修改不丢数据
 - PBKDF2 + AES-GCM 端到端加密,云端只存密文
-- 核心逻辑拆成纯函数,配单元测试(75 个)和与旧代码的对拍验证
+- 核心逻辑拆成纯函数,配单元测试(95 个)和与旧代码的对拍验证
 - CI:类型检查 → 代码检查(Biome)→ 测试 + 覆盖率 → 构建,通过后自动发布
 - 已拆出的核心模块(`src/core` `src/sync`)行覆盖率 99%
 
@@ -34,7 +34,7 @@ npm run lint       # 代码检查(Biome,只拦真正的错误;规则见 biome.js
 | `src/main.ts` | 入口 |
 | `src/styles.css` | 全部样式 |
 | `src/i18n/translate.ts` | 中 / 英 / 日 翻译词典和翻译引擎 |
-| `src/core/` | 纯函数核心:资产计算 `ledger`、重复检测 `dedupe`、乐天 PDF 解析 `rakuten` |
+| `src/core/` | 纯函数核心:资产计算 `ledger`、重复检测 `dedupe`、乐天 PDF 解析 `rakuten`、分类猜测 `category`、CSV 解析 `csv` |
 | `src/sync/` | 三方合并 `merge`、加密 `crypto` |
 | `src/app.ts` | UI 与状态(待拆分,暂时不做类型检查) |
 | `tests/` | 单元测试(`npm test`) |
