@@ -1,0 +1,33 @@
+{
+	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+	"files": { "includes": ["src/**/*.ts", "tests/**/*.ts", "vite.config.ts"] },
+	"formatter": { "enabled": false },
+	"assist": { "enabled": false },
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"preset": "none",
+			"correctness": {
+				"noUnusedVariables": "warn",
+				"noUnusedImports": "warn",
+				"noUnusedFunctionParameters": "off",
+				"noConstantCondition": "error",
+				"noUnreachable": "error",
+				"noInvalidConstructorSuper": "error",
+				"noSelfAssign": "error",
+				"noSwitchDeclarations": "error",
+				"noUndeclaredVariables": "off"
+			},
+			"suspicious": {
+				"noDuplicateProperties": "error",
+				"noDuplicateObjectKeys": "error",
+				"noDuplicateCase": "error",
+				"noRedeclare": "error",
+				"noSelfCompare": "error",
+				"noCompareNegZero": "error",
+				"noDebugger": "error",
+				"noShadowRestrictedNames": "error"
+			}
+		}
+	}
+}

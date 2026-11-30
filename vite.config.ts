@@ -1,4 +1,5 @@
-import { defineConfig, type Plugin } from 'vite';
+import type { Plugin } from 'vite';
+import { defineConfig } from 'vitest/config';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -33,4 +34,8 @@ export default defineConfig({
   plugins: [swPrecache()],
   // 用 esbuild 压缩 CSS:默认的压缩器会自动给 system-ui 追加一串备用字体,改变显示效果
   build: { target: 'es2020', sourcemap: false, cssMinify: 'esbuild' },
+  // 覆盖率只统计已拆出的、有类型的模块(app.ts 还在迁移中,先不算)
+  test: {
+    coverage: { provider: 'v8', include: ['src/core/**', 'src/sync/**'], reporter: ['text', 'json-summary'] },
+  },
 });

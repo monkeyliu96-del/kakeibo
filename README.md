@@ -9,7 +9,8 @@
 - 三方合并同步 + 乐观锁:多设备同时修改不丢数据
 - PBKDF2 + AES-GCM 端到端加密,云端只存密文
 - 核心逻辑拆成纯函数,配单元测试(75 个)和与旧代码的对拍验证
-- CI:类型检查 → 测试 → 构建,通过后自动发布
+- CI:类型检查 → 代码检查(Biome)→ 测试 + 覆盖率 → 构建,通过后自动发布
+- 已拆出的核心模块(`src/core` `src/sync`)行覆盖率 99%
 
 详细设计见 [docs/architecture.md](docs/architecture.md)(架构图、数据库、同步与加密流程)。
 
@@ -22,6 +23,8 @@ npm run dev        # 本地开发(热更新)
 npm run build      # 类型检查 + 构建到 dist/
 npm run preview    # 预览构建结果
 npm test           # 运行单元测试
+npm run coverage   # 测试 + 覆盖率报告(只统计 src/core 和 src/sync)
+npm run lint       # 代码检查(Biome,只拦真正的错误;规则见 biome.json)
 ```
 
 代码结构(重构进行中,逐步从 `src/app.ts` 里拆出模块):

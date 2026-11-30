@@ -1336,7 +1336,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(k==='total')B.total=v>0?Math.round(v):0;else if(v>0)B.cats[k]=Math.round(v);else delete B.cats[k];BE=null;saveC();toast('已保存预算');render();return}
  if(t.id==='badd2'){const v=num($('bca2').value);if(!(v>0)){toast('请输入预算金额');$('bca2').focus();return}B.cats[t.dataset.c]=Math.round(v);BE=null;BCS=null;saveC();toast('已添加 '+t.dataset.c+' 预算');render();return}
  if(t.dataset.cico!==undefined){CIP=CIP===t.dataset.cico?null:t.dataset.cico;render();return}
- if(t.dataset.pick!==undefined&&CIP){UI.cico=Object.assign({},UI.cico);if(t.dataset.pick)UI.cico[CIP]=t.dataset.pick;else delete UI.cico[CIP];if(!t.dataset.pick||true)CIP=t.dataset.pick?CIP:null;saveC();render();return}
+ if(t.dataset.pick!==undefined&&CIP){UI.cico=Object.assign({},UI.cico);if(t.dataset.pick)UI.cico[CIP]=t.dataset.pick;else delete UI.cico[CIP];CIP=t.dataset.pick?CIP:null;saveC();render();return}
 });
 /* ===== 分类拖拽排序 ===== */
 (()=>{let d=null;
