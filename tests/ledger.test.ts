@@ -147,3 +147,14 @@ describe('现金 cashNow', () => {
     expect(totalOf(led([], A), yen)).toBe(250000);
   });
 });
+
+describe('补记钱包现金(更新当天、更新之前花的)', () => {
+  it('把补记的那笔放进 ex 后不会被再扣一次', () => {
+    const old = tx(300, 'cash', '2026-11-30');
+    const A = assets({ cashW: { val: 5000, upd: '2026-11-30', ex: [old.id] } });
+    const late = tx(700, 'cash', '2026-11-30');
+    expect(walletNowOf(led([old, late], A))).toBe(4300);
+    A.cashW!.ex!.push(late.id);
+    expect(walletNowOf(led([old, late], A))).toBe(5000);
+  });
+});

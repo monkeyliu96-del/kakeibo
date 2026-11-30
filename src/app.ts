@@ -213,6 +213,9 @@ function todayBud(){if(!(B.total>0))return '';
  return `<div class="tbud">本月预算还剩 ${yen(rest)} · ${left>=0?`今天还能花 <b>${yen(left)}</b>`:`今天已超 <b class="over">${yen(-left)}</b>`}</div>`}
 const CCOL=['--pp','--c5','--cd','--cr','--c6','--cs','--c8','--c7'];
 var PXD=false,CXD=false,LASTK='';const pmNm=k=>((MT.find(m=>m[0]===k)||[])[1])||'';
+/* 补记:钱包现金更新当天、而且是更新之前花的现金消费,实际金额已经反映在更新的数里,勾选后不再重复扣 */
+const bfShow=d=>F.type!=='in'&&F.method==='cash'&&!!A.cashW&&A.cashW.upd===d;
+const bfSync=()=>{const r=$('bfrow'),d=$('dt');if(r)r.hidden=!bfShow(d?d.value:today())};
 function addView(){
  if(((typeof E!=='undefined'&&E)||(typeof EI!=='undefined'&&EI)||'new')!==LASTK){LASTK=(E||EI||'new');PXD=false;CXD=false}
  const e=E?D.find(x=>x.id===E):null,ei=EI?A.inc.find(x=>x.id===EI):null,cur=e||ei,inn=F.type==='in',pf=cur?null:PF;
@@ -226,6 +229,7 @@ if(!MT.some(m=>m[0]===F.method))F.method=MT[0][0];
  <div class="grp"><div class="lrow"><label for="note">备注</label><input id="note" placeholder="${inn?'工资、奖金、副业':'商户或品名'}" autocomplete="off" value="${esc(nv)}"></div>
  ${rc.length?`<div class="sec" style="padding-top:8px"><div class="sech"><span>最近常用</span></div><div class="chips rcs">${rc.map((r,i)=>`<button class="chip" data-rc="${i}" style="padding:6px 12px;font-size:14px;max-width:60%;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.note)}</button>`).join('')}</div></div>`:''}
  <div class="lrow dfx"><label for="dt">日期</label><input id="dt" type="date" value="${dv}">${inn?'':(e&&e.rid)?`<span class="vsep"></span><span class="fxl" style="color:var(--mu)">固定(自动)</span>`:`<span class="vsep"></span><label for="fx" class="fxl">固定支出</label><input id="fx" type="checkbox" class="sw"${e&&e.fix?' checked':''}>`}</div>
+ ${(cur||inn)?'':`<div class="lrow" id="bfrow"${bfShow(dv)?'':' hidden'}><label for="bf" class="fxl">更新钱包现金前已花(不再扣)</label><input id="bf" type="checkbox" class="sw"></div>`}
  </div><div class="strip"><span class="yen">¥</span><input id="amt" class="amtin" inputmode="numeric" pattern="[0-9]*" placeholder="0" autocomplete="off" aria-label="金额" value="${esc(av)}">${inn||cur?'':todayBud()}</div>
 <button class="go save" id="save">${cur?'保存修改':'保存'}</button>${cur?'<button class="go alt" id="cancel" style="display:block;width:calc(100% - 48px);margin:12px auto 0">取消</button>':''}</div>`;
 }
@@ -428,7 +432,7 @@ if(t.dataset.st){ST=t.dataset.st;return render()}
  if(t.id==='cancel'||t.dataset.shx){NEW=false;E=null;EI=null;PF=null;F.type='out';if(hv()==='#add')location.hash='#list';else render();return}
  if(t.dataset.del){const id=+t.dataset.del,it=D.find(x=>x.id===id);if(it){D=D.filter(x=>x.id!==id);pending=null;save();toast('已删除',()=>{D.push(it);save();render()})}return render()}
  if(t.id==='undo'){const f=UNDO;UNDO=null;$('toast').classList.remove('on','act');if(f)f();return}
- if(t.dataset.mt){F.method=t.dataset.mt;document.querySelectorAll('[data-mt]').forEach(b=>b.setAttribute('aria-pressed',b===t));mkDone('p',pmNm(F.method))}
+ if(t.dataset.mt){F.method=t.dataset.mt;bfSync();document.querySelectorAll('[data-mt]').forEach(b=>b.setAttribute('aria-pressed',b===t));mkDone('p',pmNm(F.method))}
  if(t.dataset.ct){F.cat=t.dataset.ct;F.manual=true;document.querySelectorAll('[data-ct]').forEach(b=>b.setAttribute('aria-pressed',b===t));mkDone('c',F.cat)}
  if(t.id==='save'){
   let amt=parseInt($('amt').value.replace(/[^0-9]/g,''),10);
@@ -440,7 +444,7 @@ if(t.dataset.st){ST=t.dataset.st;return render()}
   DK='';PF=null;
   /* 编辑朋友还款(负数)时保持负数 */
   {const o=E&&D.find(x=>x.id===E);if(o&&o.amt<0)amt=-amt}
-  const rec={amt,method:F.method,cat:F.cat,note:$('note').value.trim(),date};if($('fx'))rec.fix=$('fx').checked;if(E){const o=D.find(x=>x.id===E);if(o.ptu&&amt<o.amt){o.pt=(o.pt||0)+o.amt-amt;delete o.ptu}Object.assign(o,rec)}else D.push({id:Date.now(),...rec});const was=E;E=null;
+  const rec={amt,method:F.method,cat:F.cat,note:$('note').value.trim(),date};if($('fx'))rec.fix=$('fx').checked;if(E){const o=D.find(x=>x.id===E);if(o.ptu&&amt<o.amt){o.pt=(o.pt||0)+o.amt-amt;delete o.ptu}Object.assign(o,rec)}else{const nx=Date.now();D.push({id:nx,...rec});if($('bf')&&$('bf').checked&&bfShow(date))A.cashW.ex=[...(A.cashW.ex||[]),nx],saveA()}const was=E;E=null;
   save();ym=date.slice(0,7);toast((was?'已修改 ':'已记录 ')+yen(amt));if(NEW&&!was){NEW=false;render()}else{NEW=false;location.hash='#list';render()}
  }
  if(t.id==='exp'||t.id==='expm'){
@@ -678,6 +682,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{
  const t=e.target;
+ if(t.id==='dt')bfSync();
  if(t.dataset&&t.dataset.av){const x=A.assets.find(z=>z.id===+t.dataset.av),n=num(t.value);if(x&&n>=0){x.val=Math.round(n);saveA()}render();return}
  if(t.id==='cash'){const n=num(t.value);A.cash=isFinite(n)?n:0;saveA();render()}
  if(t.dataset&&t.dataset.rt){const n=num(t.value);if(n>0){A.rates[t.dataset.rt]=n;saveA()}render();return}
