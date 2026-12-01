@@ -128,13 +128,13 @@ begin
     /* PayPay証券:金额后面不远处跟着「±○円 (±○%)」的评价损益 */
     v := public.ss_num((regexp_match(s, '([0-9][0-9,]*)\s*円[^0-9円%]{0,24}[-+−]?\s*[0-9][0-9,]*\s*円\s*[(（]\s*[-+−]?[0-9.]+\s*%'))[1]);
     if v > 0 then it := it || jsonb_build_object('key','pps','name','PayPay証券','val',round(v)); end if;
-    /* PayPay残高:只认紧跟在「PayPay残高」标签后面的金额。
-       以前是取「あと○円」之后的第一个金额,OCR 漏掉 41,358円 时会一路跳到下面 PayPay証券 的金额 */
+    /* PayPay残高:OCR 实测顺序是「PayPay残高 / 残高カードの管理 / 广告文字 / 内訳・送金 / 41,358 H / PayPay銀行 ...」,
+       金额不一定紧跟标签,「円」还会被读成「H」。所以:取标签之后、「運用中/口座開設/PayPay証券」之前的第一个金额。
+       从最后一个标签往前找(顶部通知横幅里也可能有「PayPay残高 ¥…」),读不到就不更新,宁可不记也不猜 */
     v := null;
-    /* 逐个「PayPay残高」出现处找;读不到就不更新,宁可不记也不猜(同数 PayPay証券 = 读串行了) */
-    for seg in select left(t, 120) from regexp_split_to_table(s, 'PayPay\s*残高') with ordinality as x(t, n) where n > 1 order by n loop
-      /* 金额必须紧跟在标签后面(中间最多隔一个「残高カードの管理」),不能往后乱找 */
-      v := public.ss_num((regexp_match(seg, '^\s*(?:残高カードの管理)?\s*([0-9][0-9,]*)\s*円'))[1]);
+    for seg in select left(t, 200) from regexp_split_to_table(s, 'PayPay\s*残高') with ordinality as x(t, n) where n > 1 order by n desc loop
+      seg := split_part(regexp_replace(seg, '(運用中|口座開設|PayPay\s*証券|評価損益)', E'\u0001', 'g'), E'\u0001', 1);
+      v := public.ss_num((regexp_match(seg, '(?:^|[^0-9,.])([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\s*(?:円|H|Ｈ|Y)(?![A-Za-z0-9])'))[1]);
       exit when v is not null;
     end loop;
     if v is not null and exists (select 1 from jsonb_array_elements(it) e where e->>'key' = 'pps' and (e->>'val')::numeric = v) then v := null; end if;
