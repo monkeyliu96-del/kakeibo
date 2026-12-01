@@ -107,7 +107,9 @@ export const afterSSOf = ({ D }: Ledger, d: string | null | undefined, ms: strin
 export const walletNowOf = ({ D, A }: Ledger): number => {
   const w = A.cashW;
   if (!w) return 0;
-  return w.val - sum(D.filter((x) => x.method === 'cash' && (x.date > w.upd || (x.date === w.upd && !(w.ex || []).includes(x.id)))));
+  const after = (x: Tx): boolean => x.date > w.upd || (x.date === w.upd && !(w.ex || []).includes(x.id));
+  /* 直接收到手里的现金(比如代购回款)也算进钱包 */
+  return w.val - sum(D.filter((x) => x.method === 'cash' && after(x))) + sum(A.inc.filter((x) => x.dst === 'cash' && after(x)));
 };
 
 export const ppMOf = ({ A }: Ledger): string[] => (A.cashSS || A.cashW ? ['paypay'] : ['paypay', 'cash']);
@@ -118,7 +120,7 @@ export const cashNowOf = (L: Ledger, yen: (n: number) => string = String): numbe
     const s = A.cashSS ? A.cashSS.upd : null, p = A.cashPP ? A.cashPP.upd : null;
     return (
       (A.cashSS
-        ? A.cashSS.val - unpaidCardOf(L, s, yen).v - (A.cashW ? 0 : afterSSOf(L, s, ['cash'])) + sum(A.inc.filter((x) => x.date > (s as string)))
+        ? A.cashSS.val - unpaidCardOf(L, s, yen).v - (A.cashW ? 0 : afterSSOf(L, s, ['cash'])) + sum(A.inc.filter((x) => x.date > (s as string) && x.dst !== 'cash'))
         : 0) +
       (A.cashPP ? A.cashPP.val - afterSSOf(L, p, ppMOf(L)) : 0) +
       walletNowOf(L)
