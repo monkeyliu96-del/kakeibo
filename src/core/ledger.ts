@@ -51,7 +51,7 @@ export const prevM = (m: string): string => {
 
 /* 每月 27 日从ゆうちょ扣上个月的信用卡,所以 27 日之前截的图要减去上个月的信用卡消费 */
 export const CARD_DAY = 27;
-export const isCredit = (m: string): boolean => m !== 'paypay' && m !== 'cash';
+export const isCredit = (m: string): boolean => m !== 'paypay' && m !== 'cash' && m !== 'bank';
 export const CARDS: [string, string, string][] = [['card', 'ppc', 'PayPay卡'], ['rakuten', 'rkc', '乐天卡']];
 export const bmOf = (x: Tx): string => x.bm || x.date.slice(0, 7);
 
@@ -112,6 +112,9 @@ export const walletNowOf = ({ D, A }: Ledger): number => {
   return w.val - sum(D.filter((x) => x.method === 'cash' && after(x))) + sum(A.inc.filter((x) => x.dst === 'cash' && after(x)));
 };
 
+/* 截图之后从ゆうちょ里直接花掉的支付方式:银行(转账/借记卡);没设钱包现金时,现金也从这里扣 */
+export const ssMOf = ({ A }: Ledger): string[] => (A.cashW ? ['bank'] : ['cash', 'bank']);
+
 export const ppMOf = ({ A }: Ledger): string[] => (A.cashSS || A.cashW ? ['paypay'] : ['paypay', 'cash']);
 
 export const cashNowOf = (L: Ledger, yen: (n: number) => string = String): number => {
@@ -120,7 +123,7 @@ export const cashNowOf = (L: Ledger, yen: (n: number) => string = String): numbe
     const s = A.cashSS ? A.cashSS.upd : null, p = A.cashPP ? A.cashPP.upd : null;
     return (
       (A.cashSS
-        ? A.cashSS.val - unpaidCardOf(L, s, yen).v - (A.cashW ? 0 : afterSSOf(L, s, ['cash'])) + sum(A.inc.filter((x) => x.date > (s as string) && x.dst !== 'cash'))
+        ? A.cashSS.val - unpaidCardOf(L, s, yen).v - afterSSOf(L, s, ssMOf(L)) + sum(A.inc.filter((x) => x.date > (s as string) && x.dst !== 'cash'))
         : 0) +
       (A.cashPP ? A.cashPP.val - afterSSOf(L, p, ppMOf(L)) : 0) +
       walletNowOf(L)

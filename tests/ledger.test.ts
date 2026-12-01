@@ -181,3 +181,24 @@ describe('代购回款:收到现金 / 转入ゆうちょ', () => {
     expect(walletNowOf(led([], A))).toBe(5000);
   });
 });
+
+describe('银行支付方式', () => {
+  it('银行不是信用卡', () => {
+    expect(isCredit('bank')).toBe(false);
+  });
+  it('截图之后用银行花的钱从ゆうちょ里扣,不动钱包现金', () => {
+    const A = assets({
+      cashSS: { val: 100000, upd: '2026-11-30' },
+      cashW: { val: 5000, upd: '2026-11-30', ex: [] },
+    });
+    const D = [tx(2000, 'bank', '2026-12-01'), tx(1000, 'bank', '2026-11-30')];
+    const L = led(D, A);
+    expect(walletNowOf(L)).toBe(5000);
+    expect(cashNowOf(L, yen)).toBe(100000 - 2000 + 5000);
+  });
+  it('没设钱包现金时,现金和银行都从ゆうちょ扣', () => {
+    const A = assets({ cashSS: { val: 100000, upd: '2026-11-30' } });
+    const L = led([tx(2000, 'bank', '2026-12-01'), tx(500, 'cash', '2026-12-01')], A);
+    expect(cashNowOf(L, yen)).toBe(100000 - 2500);
+  });
+});
