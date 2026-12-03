@@ -142,7 +142,11 @@ begin
     /* PayPay 卡本月账单 + 扣款日 */
     p := regexp_instr(s, '請求金額', 1, 1, 1);
     if p > 0 then
-      v := public.ss_num((regexp_match(substr(s, p), '([0-9][0-9,]*)\s*円'))[1]);
+      /* 只在「請求金額」附近取金额:从标签前 24 个字符(OCR 有时把右侧大数字排在标签前面)
+         到「今月の使った金額」之前为止,避免误取本月已用金额;窗口内取最大的「○円」 */
+      seg := substr(s, greatest(p - 4 - 24, 1));
+      if position('今月の使った金額' in seg) > 0 then seg := split_part(seg, '今月の使った金額', 1); end if;
+      select max(public.ss_num(x[1])) into v from regexp_matches(left(seg, 160), '([0-9][0-9,]*)\s*円', 'g') as x;
       if v >= 0 then
         it := it || jsonb_build_object('key','ppc','name','PayPay卡账单','val',round(v),
           'pay', (select to_char(make_date(x[1]::int, x[2]::int, x[3]::int), 'YYYY-MM-DD') from regexp_match(s, '支払い日\D{0,4}([0-9]{4})\s*年\s*([0-9]{1,2})\s*月\s*([0-9]{1,2})\s*日') as x));
