@@ -134,7 +134,7 @@ begin
     v := null;
     for seg in select left(t, 200) from regexp_split_to_table(s, 'PayPay\s*残高') with ordinality as x(t, n) where n > 1 order by n desc loop
       seg := split_part(regexp_replace(seg, '(運用中|口座開設|PayPay\s*証券|評価損益)', E'\u0001', 'g'), E'\u0001', 1);
-      v := public.ss_num((regexp_match(seg, '(?:^|[^0-9,.])([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\s*(?:円|H|Ｈ|Y)(?![A-Za-z0-9])'))[1]);
+      v := public.ss_num((regexp_match(seg, '(?:^|[^0-9,.])([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\s*(?:円|H|Ｈ|Y|g|q)(?![A-Za-z0-9])'))[1]);
       exit when v is not null;
     end loop;
     if v is not null and exists (select 1 from jsonb_array_elements(it) e where e->>'key' = 'pps' and (e->>'val')::numeric = v) then v := null; end if;
