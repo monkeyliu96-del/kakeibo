@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  prevM, isCredit, bmOf, flowOf, stockOf, walletNowOf, newCardSinceOf, savedSinceOf, unpaidCardOf, cashNowOf, totalOf,
+  prevM, isCredit, bmOf, flowOf, stockOf, walletNowOf, newCardSinceOf, savedSinceOf, MOVE_RE, unpaidCardOf, cashNowOf, totalOf,
   type Tx, type Assets, type Ledger,
 } from '../src/core/ledger';
 
@@ -230,5 +230,16 @@ describe('储蓄目标已存', () => {
   });
   it('还没发工资时是负数', () => {
     expect(savedSinceOf(led([tx(1000, 'card', '2026-12-02')], assets()), '2026-12-01', '2026-12-08')).toBe(-1000);
+  });
+});
+
+describe('搬家花销识别(月度预算不算它)', () => {
+  it('订金、初期费用算搬家;房租和日常消费不算', () => {
+    expect(MOVE_RE.test('房租订金')).toBe(true);
+    expect(MOVE_RE.test('租房初期费用')).toBe(true);
+    expect(MOVE_RE.test('引っ越し業者')).toBe(true);
+    expect(MOVE_RE.test('房租')).toBe(false);
+    expect(MOVE_RE.test('家賃')).toBe(false);
+    expect(MOVE_RE.test('コープみらい')).toBe(false);
   });
 });

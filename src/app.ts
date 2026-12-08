@@ -3,7 +3,7 @@ import {LG,ZH2EN,ZH2JA,trs,bindUI} from './i18n/translate';
 import {J,mergeDoc} from './sync/merge';
 import {rkParse} from './core/rakuten';
 import {AUTOR,dd,mkey,nkey,SUBRE,matchManual as matchManualIn,stmtLast as stmtLastIn,stmtOf as stmtOfIn,dedupAutoIds,incDup as incDupIn,dupCharges as dupChargesIn} from './core/dedupe';
-import {sum,prevM,CARD_DAY,isCredit,CARDS,bmOf,flowOf,stockOf,unpaidCardOf,newCardSinceOf,savedSinceOf,cashSSmOf,afterSSOf,walletNowOf,ppMOf,ssMOf,cashNowOf,totalOf} from './core/ledger';
+import {sum,prevM,CARD_DAY,isCredit,CARDS,bmOf,flowOf,stockOf,unpaidCardOf,newCardSinceOf,savedSinceOf,MOVE_RE,cashSSmOf,afterSSOf,walletNowOf,ppMOf,ssMOf,cashNowOf,totalOf} from './core/ledger';
 import {b64e,b64d,deriveKey,encryptDoc,decryptDoc} from './sync/crypto';
 const FRESH=(()=>{try{return !localStorage.getItem('kakeibo.v1')&&!localStorage.getItem('kakeibo.cfg.v1')}catch(e){return true}})();
 const HK='kakeibo.hint.v1';
@@ -102,6 +102,8 @@ const monthData=()=>D.filter(x=>x.date.startsWith(ym));
    代购:帮朋友买的东西分类记「代购」,不算消费;朋友打来的钱记为「代购回款」,不算收入;每月单独显示代购收益 = 回款 − 垫付。
    AA:朋友还我的钱记成负数支出(默认餐饮),直接冲抵消费;我转给朋友的记成支出。 */
 const PX_CAT='代购',own=x=>x.cat!==PX_CAT&&x.cat!==INV_CAT,ownI=x=>!x.px;
+/* 月度预算只看日常花销:备注里写了搬家 / 初期费用 / 订金等的一次性搬家花销不算(明细和统计里照常显示) */
+const isMv=x=>MOVE_RE.test(String(x.note||'')),budOwn=x=>own(x)&&!isMv(x);
 const pkey=n=>String(n||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
 const pplOf=n=>{const P=(typeof UI!=='undefined'&&UI.ppl)||{},k=pkey(n);if(!k)return '';for(const nm in P){const q=pkey(nm);if(q&&(k===q||k.startsWith(q)))return P[nm]}return ''};
 /* 按转账对象整理已有记录(设置变了之后调用) */
@@ -135,7 +137,7 @@ function listSplit(){const h=listBody(),i=h.indexOf('<!--S-->');return [h.slice(
 function updList(){const r=listSplit();$('lsum').innerHTML=r[0];$('lst').innerHTML=r[1]}
 function listBody(){
  const L=listItems(),a=L.filter(x=>!x.inc);
- const ia=L.filter(x=>x.inc),fl=Q.t||Q.c||Q.m||Q.k||Q.d||Q.f||Q.r||Q.cr||Q.pt,all=sum(monthData().filter(own)),tot=sum((Q.c&&!own({cat:Q.c}))||Q.pt?a:a.filter(own));
+ const ia=L.filter(x=>x.inc),fl=Q.t||Q.c||Q.m||Q.k||Q.d||Q.f||Q.r||Q.cr||Q.pt,all=sum(monthData().filter(budOwn)),tot=sum((Q.c&&!own({cat:Q.c}))||Q.pt?a:a.filter(own));
  SEL.ids=SEL.ids.filter(k=>L.some(x=>x.key===k));
  const msb=L.length&&!SEL.on?`<button class="lk" data-s="on" style="float:right;font-size:13px;padding:0">多选</button>`:'';
  let h='<div class="lsum">'+(Q.k==='in'?`<p class="big" style="color:var(--in)"><small>+¥</small>${nf(sum(ia))}</p><p class="sub">${msb}${Q.t?'筛选结果':'本月收入'},共 ${ia.length} 笔</p>`:`<p class="big"><small>¥</small>${nf(tot)}</p><p class="sub">${msb}${fl?'筛选结果':'本月支出'},共 ${a.length} 笔${Q.pt?(()=>{const c0=prevM(today().slice(0,7))+'-01',n=D.filter(x=>x.ptu&&x.date<c0).length;return n?`<br><button class="lk" data-ptold="1" style="font-size:13px;padding:0;margin-top:4px">${+c0.slice(5,7)}月之前的 ${n} 笔不处理了(按原价算)</button>`:''})():''}${!fl&&inM(ym)?' · 收入 '+yen(inM(ym))+' · 结余 '+sgn(inM(ym)-all):''}</p>`);
@@ -209,7 +211,7 @@ function upFix(m){if(m!==today().slice(0,7))return {amt:0,txt:''};const xs=R.fil
 /* 今天能花多少:房租等固定支出不算「今天的消费」,否则付房租那天永远显示超支 */
 function todayBud(){if(!(B.total>0))return '';
  const td=today(),m=td.slice(0,7),[y,mo,d]=td.split('-').map(Number),dl=new Date(y,mo,0).getDate()-d+1;
- const spent=sum(D.filter(x=>x.date.startsWith(m)&&own(x)))+upFix(m).amt,tdS=sum(D.filter(x=>x.date===td&&own(x)&&!isFix(x)&&!R.some(r=>x.cat===r.cat&&x.amt===r.amt&&(x.note||'').trim()===(r.name||'').trim()))),rest=B.total-spent,left=(B.total-spent+tdS)/dl-tdS;
+ const spent=sum(D.filter(x=>x.date.startsWith(m)&&budOwn(x)))+upFix(m).amt,tdS=sum(D.filter(x=>x.date===td&&budOwn(x)&&!isFix(x)&&!R.some(r=>x.cat===r.cat&&x.amt===r.amt&&(x.note||'').trim()===(r.name||'').trim()))),rest=B.total-spent,left=(B.total-spent+tdS)/dl-tdS;
  if(rest<0)return `<div class="tbud">本月已超出预算 <b class="over">${yen(-rest)}</b></div>`;
  return `<div class="tbud">本月预算还剩 ${yen(rest)} · ${left>=0?`今天还能花 <b>${yen(left)}</b>`:`今天已超 <b class="over">${yen(-left)}</b>`}</div>`}
 const CCOL=['--pp','--c5','--cd','--cr','--c6','--cs','--c8','--c7'];
@@ -239,7 +241,8 @@ function lrm(vals,total){const fl=vals.map(v=>total>0?v/total*100:0),pp=fl.map(M
 function catCard(csv,cs,mx,tot,bud){
  const pp=lrm(cs.map(z=>z[1]),tot),pcOf=c=>{const i=cs.findIndex(z=>z[0]===c);return i<0?0:pp[i]};
  return `<div class="box" style="padding:14px 16px 10px"><h2 style="margin:0 0 6px">分类</h2>`+csv.map(([c,v])=>{const ov=bud[c]&&v>bud[c];return `<button class="bar" data-sc="${esc(c)}" style="display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:7px 0;text-align:left">${catIcon(c)}<span style="flex:1;min-width:0"><span style="display:flex;justify-content:space-between;align-items:baseline;font-size:15px"><span>${esc(c)}</span><span><b style="font-weight:600">${yen(v)}</b> <span style="color:var(--mu);font-size:12.5px;display:inline-block;min-width:2.6em;text-align:right">${pcOf(c)}%</span></span></span><span style="display:block;height:6px;border-radius:3px;background:var(--sel);margin-top:5px;overflow:hidden"><i style="display:block;height:100%;width:${Math.min(100,Math.max(2,v/tot*100))}%;border-radius:3px;background:var(${ov?'--pp':'--ac'})"></i></span></span></button>`}).join('')+(cs.length>6?`<button class="lk" data-catx="1" style="margin:4px 0;font-size:14px">${OPEN.cats?'收起':'其余 '+(cs.length-5)+' 个分类 ›'}</button>`:'')+`</div>`}
-function monthSpend(mm){return sum(D.filter(x=>x.date.startsWith(mm)&&own(x)))}
+function monthSpend(mm){return sum(D.filter(x=>x.date.startsWith(mm)&&budOwn(x)))}
+const mvSpend=mm=>sum(D.filter(x=>x.date.startsWith(mm)&&own(x)&&isMv(x)));
 function confetti(){const c=['#e0833a','#2f6fed','#d6336c','#0e7a68','#e3b04a','#7c4dff'];for(let i=0;i<36;i++){const e=document.createElement('i');e.className='cf';e.style.cssText=`left:${Math.random()*100}vw;background:${c[i%6]};animation-delay:${Math.random()*.5}s;animation-duration:${1.4+Math.random()*1.2}s;transform:rotate(${Math.random()*360}deg)`;document.body.appendChild(e);setTimeout(()=>e.remove(),3200)}}
 function goalLine(){
  if(!(B.total>0))return '';
@@ -247,7 +250,7 @@ function goalLine(){
  const has=mm=>D.some(x=>x.date.startsWith(mm)&&own(x)),ok=mm=>has(mm)&&monthSpend(mm)<=B.total;
  let st=0;{let mm=prevM(cm);for(let i=0;i<60&&ok(mm);i++){st++;mm=prevM(mm)}}
  if(ym<cm&&has(ym)&&monthSpend(ym)<=B.total&&!(UI.cel||[]).includes(ym)){UI.cel=[...(UI.cel||[]),ym];saveC();setTimeout(()=>{confetti();toast(+ym.slice(5)+'月没有超预算')},350)}
- return `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--ln)"><div class="pb" style="height:6px;margin:0 0 6px"><i style="width:${pc}%;background:var(${over?'--pp':'--ac'})"></i></div><div style="display:flex;justify-content:space-between;font-size:13px;color:var(--mu)"><span>预算 ${yen(B.total)}${st?' · 连续 '+st+' 个月没超':''}</span><b style="color:var(${over?'--pp':'--in'});font-weight:600">${over?'超出 '+yen(-left):'还剩 '+yen(left)}</b></div></div>`}
+ return `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--ln)"><div class="pb" style="height:6px;margin:0 0 6px"><i style="width:${pc}%;background:var(${over?'--pp':'--ac'})"></i></div><div style="display:flex;justify-content:space-between;font-size:13px;color:var(--mu)"><span>预算 ${yen(B.total)}${mvSpend(ym)?' · 不含搬家 '+yen(mvSpend(ym)):''}${st?' · 连续 '+st+' 个月没超':''}</span><b style="color:var(${over?'--pp':'--in'});font-weight:600">${over?'超出 '+yen(-left):'还剩 '+yen(left)}</b></div></div>`}
 function top5(a){
  let top;
  if(T5==='single')top=a.slice().sort((p,q)=>q.amt-p.amt||q.date.localeCompare(p.date)).slice(0,5).map(x=>({nm:x.note||x.cat,sub:x.date.slice(5),amt:x.amt,key:x.note||x.cat}));
@@ -1277,7 +1280,7 @@ function iconPicker(c){const cur=(UI.cico||{})[c]||DEFI[c]||'';
  return `<div class="icp"><div class="sech"><span>为「${esc(c)}」选择图标</span><button data-pick="">${(UI.cico||{})[c]?'恢复默认':'关闭'}</button></div><div class="icg">${Object.keys(ICONS).map(k=>`<button class="icb" data-pick="${k}" aria-pressed="${cur===k}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></button>`).join('')}</div></div>`}
 const pbar=(u,l)=>`<div class="pb"><i style="width:${Math.min(100,l?u/l*100:0)}%;background:var(${u>l?'--pp':'--ac'})"></i></div>`;
 function budPage(){
- const m=today().slice(0,7),a=D.filter(x=>x.date.startsWith(m)&&own(x)),uf=upFix(m),spent=sum(a)+uf.amt,bc={};a.forEach(x=>bc[x.cat]=(bc[x.cat]||0)+x.amt);
+ const m=today().slice(0,7),a=D.filter(x=>x.date.startsWith(m)&&budOwn(x)),uf=upFix(m),spent=sum(a)+uf.amt,bc={};a.forEach(x=>bc[x.cat]=(bc[x.cat]||0)+x.amt);
  const bks=Object.keys(B.cats).filter(c=>CATS.includes(c)),left=CATS.filter(c=>!B.cats[c]);
  let h=`<div class="box hero"><div class="hl"><span>每月总预算</span>${BE==='total'?'':`<button class="lk" data-be="total">${B.total>0?'修改':'设置'}</button>`}</div>`;
  if(BE==='total')h+=`<div class="fr inl"><span class="yen">¥</span><input id="bt2" inputmode="numeric" placeholder="不设置" value="${B.total||''}" autocomplete="off"></div><div class="btns"><button class="go" id="bsave" data-k="total">保存</button><button class="go alt" data-be="">取消</button></div>`;
