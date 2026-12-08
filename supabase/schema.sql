@@ -178,7 +178,7 @@ create or replace function public.ss_parse(txt text)
  returns json language plpgsql immutable set search_path to ''
 as $function$
 declare s text; pat text := '(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*(\d{1,2})\s*時\s*(\d{1,2})\s*分';
-  m text[]; p0 int; p1 int; pre text; post text; a text[]; r text[]; ls text[]; l text; keep text[] := '{}'; mer text; card text; t timestamptz;
+  m text[]; p0 int; p1 int; pre text; post text; a text[]; r text[]; ls text[]; l text; keep text[] := '{}'; mer text; card text; t timestamptz; pm text; pc text;
 begin
   s := left(normalize(coalesce(txt, ''), nfkc), 6000);
   m := regexp_match(s, pat);
@@ -203,7 +203,12 @@ begin
     mer := keep[cardinality(keep) - 1] || ' ' || keep[cardinality(keep)];
   elsif cardinality(keep) >= 1 then mer := keep[cardinality(keep)];
   else mer := ''; end if;
-  card := case when post ~ 'クレジット|カード' then 'PayPayカード' when post ~ '残高' then 'PayPay残高' else 'PayPayカード' end;
+  /* 支付方式只看「支払い方法」那一栏;页面上别的字(比如「スクラッチカードに挑戦」)不能带偏。
+     那一栏有「残高」就是 PayPay残高,有「クレジット/カード」就是 PayPayカード;找不到那一栏时,去掉刮刮卡广告再按全文判断 */
+  pc := regexp_replace(post, 'スクラッチ ?カード', '', 'g');
+  pm := regexp_replace(coalesce(substring(pc from '支払い方法([\s\S]{0,200})'), ''), '(資金移動業者|PayPay ?株式会社|付与予定)[\s\S]*$', '');
+  if pm !~ '残高|クレジット|カード|あと払い' then pm := pc; end if;
+  card := case when pm ~ 'クレジット|カード|あと払い' then 'PayPayカード' when pm ~ '残高' then 'PayPay残高' else 'PayPayカード' end;
   /* 用了 PayPay 积分的部分不算实际花的钱:实付 = 支払い合計 − 积分 */
   declare pt int := coalesce(public.ss_num((regexp_match(s, '([0-9][0-9,]*)\s*ポイントを支払いに使いました'))[1]),
                               public.ss_num((regexp_match(s, 'PayPayポイント\s*([0-9][0-9,]*)\s*pt'))[1]), 0)::int;
