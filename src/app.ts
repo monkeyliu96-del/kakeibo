@@ -631,7 +631,7 @@ function assetsRaw(){
   :`<div><div class='row'><div class='rm'><div>起算余额</div><span>${A.start} 起算</span></div><div class='amt'>${yen(A.cash||0)}</div></div><div class='row'><div class='rm'><div>起算日以来收入</div></div><div class='amt' style='color:var(--in)'>${sgn(f.i)}</div></div><div class='row'><div class='rm'><div>起算日以来支出</div></div><div class='amt'>${f.o?'−'+yen(f.o):yen(0)}</div></div></div><button class='go alt' id='cedit' style='margin:10px 0 0;padding:9px'>修改起算余额 / 起算日</button><p class='sub' style='margin:10px 0 0'>余额 = 起算余额 + 收入 − 支出</p>`)+`</div>`;
  let trb='';{const all=sn,RG=A.rg||'3m',lastD=all.length?all[all.length-1].date:td,dd0=(d,n)=>{const x=new Date(d+'T00:00:00');x.setDate(x.getDate()-n);return ymd(x)};
   const longer=all.length>1&&Date.parse(lastD)-Date.parse(all[0].date)>31*864e5,cutD=!longer||RG==='all'?'':dd0(lastD,RG==='1m'?30:91);
-  let pts=all.filter(s=>!cutD||s.date>=cutD);if(pts.length<2)pts=all.slice(-2);
+  let pts=all.filter(s=>!cutD||s.date>=cutD);if(pts.length>240){const st=Math.ceil(pts.length/240);pts=pts.filter((s,k)=>k%st===0||k===pts.length-1)}if(pts.length<2)pts=all.slice(-2);
   if(pts.length<2)trb=`<div class='box' data-g='o'><h2>总资产走势</h2><p class='sub' style='margin:4px 0 0'>每天打开资产页时会自动记录一次总资产,记满 2 天就能看到走势。</p></div>`;
   else{const n=pts.length,md=d=>+d.slice(5,7)+'/'+ +d.slice(8),t0=Date.parse(pts[0].date),sp=(Date.parse(pts[n-1].date)-t0)||1;
    const vs=pts.map(s=>s.total),mn=Math.min(...vs),mx=Math.max(...vs),pd=(mx-mn)*.18||Math.abs(mx)*.02||1,lo=mn-pd,hi=mx+pd;
@@ -645,7 +645,8 @@ function assetsRaw(){
    +`<div style='position:relative;height:130px;margin:8px 6px 0 46px'>`
    +gl.map(v=>`<div style='position:absolute;left:-6px;right:-6px;top:${Y(v)}%;border-top:1px dashed var(--ln)'><span style='position:absolute;right:calc(100% + 4px);top:-8px;font-size:10.5px;color:var(--mu);white-space:nowrap'>${cpt(v)}</span></div>`).join('')
    +`<svg viewBox='0 0 300 100' preserveAspectRatio='none' style='position:absolute;inset:0;width:100%;height:100%;overflow:visible'><defs><linearGradient id='sg' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='var(--ac)' stop-opacity='.3'/><stop offset='1' stop-color='var(--ac)' stop-opacity='0'/></linearGradient></defs><polygon fill='url(#sg)' points='${xy[0][0].toFixed(1)},100 ${line} ${xy[n-1][0].toFixed(1)},100'/><polyline fill='none' stroke='var(--ac)' stroke-width='2.5' stroke-linejoin='round' stroke-linecap='round' vector-effect='non-scaling-stroke' points='${line}'/></svg>`
-   +pts.map((s,k)=>`<button class='sp${k===n-1?' on':''}' data-sp='${k}' data-lb='${md(s.date)} ${fm(s.total)}' aria-label='${md(s.date)} ${fm(s.total)}' style='left:${X(s).toFixed(2)}%'><i style='top:${Y(s.total).toFixed(2)}%${n>12&&k!==n-1?';opacity:0':''}'></i></button>`).join('')
+   +(()=>{const lb=pts.map((s,k)=>md(s.date)+' '+fm(s.total)+(k?' · '+(s.total>=pts[k-1].total?'+':'−')+fm(Math.abs(s.total-pts[k-1].total)):'')),xs=pts.map(s=>+X(s).toFixed(2)),ys=pts.map(s=>+Y(s.total).toFixed(2));
+    return `<div class='scrb' data-sc="${qa(JSON.stringify({x:xs,y:ys,l:lb}))}"><i class='scrl' style='left:${xs[n-1]}%'></i><i class='scrd' style='left:${xs[n-1]}%;top:${ys[n-1]}%'></i></div>`})()
    +`</div><div class='leg' style='justify-content:space-between;margin:6px 0 0 46px;font-size:12px'><span>${md(first.date)}</span>${n>2?`<span>${md(pts[Math.floor((n-1)/2)].date)}</span>`:''}<span>${md(last.date)}</span></div></div>`}}
  const xr=(k,lb,sub,v,inner)=>`<button class='row arow' data-axp='${k}'><div class='rm'><div>${lb}</div>${sub?`<span>${sub}</span>`:''}</div><div class='amt'>${v}</div><span class='chev' style='transform:rotate(${OPEN[k]?90:0}deg)'>›</span></button>${OPEN[k]?`<div style='padding:2px 0 14px'>${inner}</div>`:''}`;
  const gcard=(()=>{const g=A.goal;if(!g)return `<button class='go alt' data-aed='goal' style='margin:0 0 14px;padding:10px'>＋ 设置储蓄目标</button>`;
@@ -655,7 +656,7 @@ function assetsRaw(){
 }
 document.addEventListener('click',e=>{
  const t=e.target.closest('button');if(!t)return;
- if(t.dataset.sp!==undefined){const r=$('sro');if(r){r.textContent=t.dataset.lb;document.querySelectorAll('.sp.on').forEach(b=>b.classList.remove('on'));t.classList.add('on')}return}
+ 
  if(t.id==='snap'){const td=today();A.snaps=A.snaps.filter(s=>s.date!==td);const fl=flow();A.snaps.push({date:td,total:Math.round(totalA()),inv:Math.round(stockJ()),cash:Math.round(cashNow()),items:A.assets.map(x=>[x.name,Math.round(x.val)])});saveA();toast('已确认今日总资产');render();return}
  if(t.dataset.disp){A.disp=t.dataset.disp;saveA();render();return}
  if(t.dataset.qn){$('an').value=t.dataset.qn;$('av').focus();return}
@@ -1203,6 +1204,14 @@ document.addEventListener('click',e=>{const f=e.target.closest('button[data-chkf
  if(f){const n=(RV.chk||[]).find(z=>z.id===f.dataset.chkfix);if(n&&n.fix){const t=D.find(z=>z.id===n.fix.id);if(t){t.method=n.fix.method;save();toast('已改成 PayPay残高')}RV.chk=RV.chk.filter(z=>z!==n);saveRV();try{autoSnap()}catch(err){}render()}return}
  if(x){RV.chk=(RV.chk||[]).filter(z=>z.id!==x.dataset.chkx);saveRV();render();return}
  if(b){RV.bd=Object.assign({},RV.bd,{[b.dataset.bdx]:today().slice(0,7)});saveRV();render()}});
+
+/* 总资产走势:按住图上任意位置左右拖动,圆点会沿着线走,上面显示那一天的总资产和较前一天的变化 */
+let SCR=null;
+function scrAt(e){const b=SCR.b,r=b.getBoundingClientRect(),f=Math.max(0,Math.min(100,(e.clientX-r.left)/Math.max(1,r.width)*100)),xs=SCR.d.x;let k=0,bd=1e9;for(let i=0;i<xs.length;i++){const q=Math.abs(xs[i]-f);if(q<bd){bd=q;k=i}}
+ const l=b.querySelector('.scrl'),d=b.querySelector('.scrd'),ro=$('sro');l.style.left=d.style.left=xs[k]+'%';d.style.top=SCR.d.y[k]+'%';l.style.opacity=1;if(ro)ro.textContent=SCR.d.l[k]}
+document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('.scrb');if(!b)return;let d;try{d=JSON.parse(b.dataset.sc)}catch(err){return}SCR={b,d,id:e.pointerId};try{b.setPointerCapture(e.pointerId)}catch(err){}scrAt(e)});
+document.addEventListener('pointermove',e=>{if(SCR&&e.pointerId===SCR.id)scrAt(e)});
+['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,e=>{if(SCR&&e.pointerId===SCR.id){const l=SCR.b.querySelector('.scrl');if(l)l.style.opacity=0;SCR=null}}));
 function asnCard(){const ps=RV.asn||[];if(!ps.length)return '';
  return ps.map(p=>`<div class='box'><p class='sub' style='margin:0'>截图识别到</p><p style='font-size:18px;font-weight:700;margin:2px 0 6px'>${esc(p.name)} ${yen(p.val)}</p><p class='sub' style='margin:0 0 8px'>要更新哪一项?选一次就行,以后同一个 App 的截图会自动更新它。</p><div class='chips' style='margin:0'>${A.assets.filter(x=>!x.src).map(x=>`<button class='chip' data-asl='${esc(p.key)}' data-to='${x.id}'>更新「${esc(x.name)}」</button>`).join('')}<button class='chip' data-asl='${esc(p.key)}' data-to='new'>新建「${esc(p.name)}」</button><button class='chip' data-asl='${esc(p.key)}' data-to='x'>忽略</button></div></div>`).join('')}
 document.addEventListener('click',e=>{const t=e.target.closest('button[data-asl]');if(!t)return;const p=(RV.asn||[]).find(z=>z.key===t.dataset.asl);if(!p)return;const to=t.dataset.to;
@@ -1399,7 +1408,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
  const slideIn=dir=>{const n=$('sc');if(!n)return;const w=n.clientWidth;n.scrollTop=0;n.style.transition='none';n.style.transform=`translateX(${dir*w*.35}px)`;n.style.opacity='0';n.offsetWidth;
   n.style.transition='transform .2s ease-out,opacity .2s ease-out';n.style.transform='';n.style.opacity=''};
  document.addEventListener('touchstart',e=>{s=null;if(e.touches.length!==1)return;const sc=$('sc'),ap=$('app');if(!sc||!ap.contains(e.target))return;if(E||EI||NEW||SEL.on)return;
-  if(e.target.closest('input,select,textarea,.hd,.cord')||hscroll(e.target))return;const t=e.touches[0],b=tabs();if(!b)return;
+  if(e.target.closest('input,select,textarea,.hd,.cord,.scrb')||hscroll(e.target))return;const t=e.touches[0],b=tabs();if(!b)return;
   s={x:t.clientX,y:t.clientY,t:Date.now(),b,i:b?b.findIndex(x=>x.getAttribute('aria-pressed')==='true'):0,v:curView(),m:0,sc,dx:0}},{passive:true});
  document.addEventListener('touchmove',e=>{if(!s)return;if(e.touches.length!==1){s.sc.style.transform='';s=null;return}const t=e.touches[0],dx=t.clientX-s.x,dy=t.clientY-s.y;
   if(!s.m){if(Math.abs(dx)<8&&Math.abs(dy)<8)return;s.m=Math.abs(dx)>Math.abs(dy)*1.2?1:2;if(s.m===1)s.sc.style.transition='none'}
