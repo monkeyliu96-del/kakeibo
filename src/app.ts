@@ -142,7 +142,7 @@ function listBody(){
  SEL.ids=SEL.ids.filter(k=>L.some(x=>x.key===k));
  const msb=L.length&&!SEL.on?`<button class="lk" data-s="on" style="float:right;font-size:13px;padding:0">多选</button>`:'';
  let h='<div class="lsum">'+(Q.k==='in'?`<p class="big" style="color:var(--in)"><small>+¥</small>${nf(sum(ia))}</p><p class="sub">${msb}${Q.t?'筛选结果':'本月收入'},共 ${ia.length} 笔</p>`:`<p class="big"><small>¥</small>${nf(tot)}</p><p class="sub">${msb}${fl?'筛选结果':'本月支出'},共 ${a.length} 笔${Q.pt?(()=>{const c0=prevM(today().slice(0,7))+'-01',n=D.filter(x=>x.ptu&&x.date<c0).length;return n?`<br><button class="lk" data-ptold="1" style="font-size:13px;padding:0;margin-top:4px">${+c0.slice(5,7)}月之前的 ${n} 笔不处理了(按原价算)</button>`:''})():''}${!fl&&inM(ym)?' · 收入 '+yen(inM(ym))+' · 结余 '+sgn(inM(ym)-all):''}</p>`);
- if(!fl&&B.total>0){const uf=upFix(ym),al=all+uf.amt;h+=`<div class="pg"><i style="width:${Math.min(100,all/B.total*100)}%;background:var(${al>B.total?'--pp':'--ac'})"></i>${uf.amt?`<i style="width:${Math.max(0,Math.min(100-all/B.total*100,uf.amt/B.total*100))}%;background:var(--ac);opacity:.35"></i>`:''}</div><p class="sub">预算 ${yen(B.total)} · ${al>B.total?'已超出 '+yen(al-B.total):'剩余 '+yen(B.total-al)}${uf.amt?' · 已预留 '+esc(uf.txt):''}</p>`}
+ if(!fl&&B.total>0){const uf=upFix(ym),al=all+uf.amt;h+=`<div class="pg"><i style="width:${Math.min(100,all/B.total*100)}%;background:var(${al>B.total?'--pp':'--ac'})"></i>${uf.amt?`<i style="width:${Math.max(0,Math.min(100-all/B.total*100,uf.amt/B.total*100))}%;background:var(--ac);opacity:.35"></i>`:''}</div><p class="sub">预算 ${yen(B.total)}${mvSpend(ym)?'(不含一次性)':''} · ${al>B.total?'已超出 '+yen(al-B.total):'剩余 '+yen(B.total-al)}${dailyAvg(ym)!==null?' · 平均每天 '+yen(dailyAvg(ym)):''}${uf.amt?' · 已预留 '+esc(uf.txt):''}</p>`}
  /* 分类预算:平时只提醒快用完(≥80%)或已超的;按分类筛选时显示这个分类的预算 */
  const mcs=c=>sum(monthData().filter(x=>x.cat===c));
  if(!fl){const wn=Object.keys(B.cats).map(c=>[c,mcs(c),B.cats[c]]).filter(([c,u,l])=>l>0&&u>=l*.8).sort((p,q)=>q[1]/q[2]-p[1]/p[2]);
@@ -246,14 +246,15 @@ function catCard(csv,cs,mx,tot,bud){
 function monthSpend(mm){return sum(D.filter(x=>x.date.startsWith(mm)&&budOwn(x)))}
 const mvSpend=mm=>sum(D.filter(x=>x.date.startsWith(mm)&&own(x)&&isMv(x)));
 function confetti(){const c=['#e0833a','#2f6fed','#d6336c','#0e7a68','#e3b04a','#7c4dff'];for(let i=0;i<36;i++){const e=document.createElement('i');e.className='cf';e.style.cssText=`left:${Math.random()*100}vw;background:${c[i%6]};animation-delay:${Math.random()*.5}s;animation-duration:${1.4+Math.random()*1.2}s;transform:rotate(${Math.random()*360}deg)`;document.body.appendChild(e);setTimeout(()=>e.remove(),3200)}}
+/* 本月平均每天还能花:(预算 − 日常已花 − 未扣固定支出 + 今天已花)÷ 含今天的剩余天数;非本月/已超则不显示 */
+function dailyAvg(mm){const cm=today().slice(0,7);if(mm!==cm||!(B.total>0))return null;const td=today(),dl=new Date(+cm.slice(0,4),+cm.slice(5),0).getDate()-+td.slice(8)+1,rest=B.total-monthSpend(cm)-upFix(cm).amt,tdS=sum(D.filter(x=>x.date===td&&budOwn(x)&&!isFix(x)&&!R.some(r=>x.cat===r.cat&&x.amt===r.amt&&(x.note||'').trim()===(r.name||'').trim())));return dl>0&&rest>=0?Math.floor((rest+tdS)/dl):null}
 function goalLine(){
  if(!(B.total>0))return '';
  const cm=today().slice(0,7),spent=monthSpend(ym),left=B.total-spent,pc=Math.min(100,spent/B.total*100),over=left<0;
  const has=mm=>D.some(x=>x.date.startsWith(mm)&&own(x)),ok=mm=>has(mm)&&monthSpend(mm)<=B.total;
  let st=0;{let mm=prevM(cm);for(let i=0;i<60&&ok(mm);i++){st++;mm=prevM(mm)}}
  if(ym<cm&&has(ym)&&monthSpend(ym)<=B.total&&!(UI.cel||[]).includes(ym)){UI.cel=[...(UI.cel||[]),ym];saveC();setTimeout(()=>{confetti();toast(+ym.slice(5)+'月没有超预算')},350)}
- const dl=ym===cm?new Date(+cm.slice(0,4),+cm.slice(5),0).getDate()-+today().slice(8)+1:0,rest2=B.total-spent-(ym===cm?upFix(ym).amt:0),tdS2=ym===cm?sum(D.filter(x=>x.date===today()&&budOwn(x)&&!isFix(x)&&!R.some(r=>x.cat===r.cat&&x.amt===r.amt&&(x.note||'').trim()===(r.name||'').trim()))):0,avg=dl>0&&rest2>=0?Math.floor((rest2+tdS2)/dl):null,sub=[avg!==null?'平均每天还能花 '+yen(avg):'',st?'连续 '+st+' 个月没超':''].filter(Boolean).join(' · ');
- return `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--ln)"><div class="pb" style="height:6px;margin:0 0 6px"><i style="width:${pc}%;background:var(${over?'--pp':'--ac'})"></i></div><div style="display:flex;justify-content:space-between;font-size:13px;color:var(--mu)"><span>预算 ${yen(B.total)}${mvSpend(ym)?' · 不含一次性花销':''}</span><b style="color:var(${over?'--pp':'--in'});font-weight:600">${over?'超出 '+yen(-left):'还剩 '+yen(left)}</b></div>${sub?`<div style="font-size:13px;color:var(--mu);margin-top:4px">${sub}</div>`:''}</div>`}
+ return st?`<div style="margin-top:10px;font-size:13px;color:var(--mu)">连续 ${st} 个月没超预算</div>`:''}
 function top5(a){
  let top;
  if(T5==='single')top=a.slice().sort((p,q)=>q.amt-p.amt||q.date.localeCompare(p.date)).slice(0,5).map(x=>({nm:x.note||x.cat,sub:x.date.slice(5),amt:x.amt,key:x.note||x.cat}));
