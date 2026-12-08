@@ -138,3 +138,18 @@ export const cashNowOf = (L: Ledger, yen: (n: number) => string = String): numbe
 };
 
 export const totalOf = (L: Ledger, yen?: (n: number) => string): number => stockOf(L) + cashNowOf(L, yen);
+
+/* 储蓄目标的「已存」:从 since 起每月「收入 − 支出」的累计(不看总资产,所以投资涨跌不影响)。
+   isOwnTx / isOwnInc 由调用方传入,用来排除代购和投资入金;备注里写了搬家、引越、初期费用的花销是搬家本身的开销,不从已存里扣 */
+export const MOVE_RE = /搬家|引っ越し|引越|初期費用|初期费用/;
+export function savedSinceOf(
+  { D, A }: Ledger,
+  since: string,
+  to: string,
+  isOwnTx: (x: Tx) => boolean = () => true,
+  isOwnInc: (x: Assets['inc'][number]) => boolean = () => true,
+): number {
+  const inc = sum(A.inc.filter((x) => x.date >= since && x.date <= to && isOwnInc(x)));
+  const out = sum(D.filter((x) => x.date >= since && x.date <= to && isOwnTx(x) && !MOVE_RE.test(String(x.note ?? ''))));
+  return inc - out;
+}

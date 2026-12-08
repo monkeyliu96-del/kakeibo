@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  prevM, isCredit, bmOf, flowOf, stockOf, walletNowOf, newCardSinceOf, unpaidCardOf, cashNowOf, totalOf,
+  prevM, isCredit, bmOf, flowOf, stockOf, walletNowOf, newCardSinceOf, savedSinceOf, unpaidCardOf, cashNowOf, totalOf,
   type Tx, type Assets, type Ledger,
 } from '../src/core/ledger';
 
@@ -213,5 +213,22 @@ describe('较昨天:新增信用卡', () => {
       tx(100, 'cash', '2026-12-08'),
     ];
     expect(newCardSinceOf(led(D, assets()), '2026-12-07', '2026-12-08')).toBe(1487);
+  });
+});
+
+describe('储蓄目标已存', () => {
+  const inc = (amt: number, date: string, extra = {}) => ({ id: ++seq, amt, date, ...extra });
+  it('只算起算日之后的收入减支出,不含代购收入、搬家花销,不看投资', () => {
+    const D = [
+      tx(30000, 'card', '2026-12-02'),
+      tx(408600, 'bank', '2026-12-04', { note: '租房初期费用' }), // 搬家花销:不扣
+      tx(9999, 'card', '2026-11-20'), // 起算日之前:不算
+    ];
+    const A = assets({ inc: [inc(370000, '2026-12-31'), inc(36500, '2026-12-08', { px: 1 }), inc(5000, '2026-11-30')] });
+    const own = (x: Tx) => x.cat !== '代购';
+    expect(savedSinceOf(led(D, A), '2026-12-01', '2026-12-31', own, (x) => !x.px)).toBe(340000);
+  });
+  it('还没发工资时是负数', () => {
+    expect(savedSinceOf(led([tx(1000, 'card', '2026-12-02')], assets()), '2026-12-01', '2026-12-08')).toBe(-1000);
   });
 });
