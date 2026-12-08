@@ -243,3 +243,48 @@ describe('搬家花销识别(月度预算不算它)', () => {
     expect(MOVE_RE.test('コープみらい')).toBe(false);
   });
 });
+
+import { reconPayPay, reconBank, reconAsset, billsDue, isOneOff } from '../src/core/checks';
+describe('截图对账', () => {
+  const inc = (amt: number, date: string, ref: string) => ({ id: ++seq, amt, date, ref, method: '' });
+  it('PayPay:残高多扣了一笔被记成信用卡的付款 → 提示,并找出嫌疑那笔', () => {
+    const yahoo = tx(35955, 'card', '2026-12-08', { note: 'Yahoo!ショッピング' });
+    const D = [yahoo, tx(942, 'card', '2026-12-08')];
+    const A = assets({ inc: [inc(36500, '2026-12-08', 'pp:1') as never] });
+    const r = reconPayPay(led(D, A), { val: 41358, upd: '2026-12-07' }, { val: 41903, upd: '2026-12-08' });
+    expect(r?.actual).toBe(545);
+    expect(r?.expected).toBe(36500);
+    expect(r?.diff).toBe(-35955);
+    expect(r?.suspects).toEqual([yahoo.id]);
+  });
+  it('PayPay:记对了就没有差额', () => {
+    const D = [tx(35955, 'paypay', '2026-12-08')];
+    const A = assets({ inc: [inc(36500, '2026-12-08', 'pp:1') as never] });
+    expect(reconPayPay(led(D, A), { val: 41358, upd: '2026-12-07' }, { val: 41903, upd: '2026-12-08' })?.diff).toBe(0);
+  });
+  it('ゆうちょ:跨过 27 日不检查;没跨过则按收入减银行支出推算', () => {
+    const D = [tx(408600, 'bank', '2026-12-04')];
+    const old = { val: 873333, upd: '2026-12-02' }, neu = { val: 464733, upd: '2026-12-04' };
+    expect(reconBank(led(D, assets()), old, neu, true)?.diff).toBe(0);
+    expect(reconBank(led(D, assets()), { val: 1, upd: '2026-11-26' }, { val: 1, upd: '2026-11-28' }, true)).toBeNull();
+  });
+  it('投资读错:归零、一天变化超 20%', () => {
+    expect(reconAsset(100000, 0)).toBe('zero');
+    expect(reconAsset(100000, 75000)).toBe('jump');
+    expect(reconAsset(100000, 95000)).toBeNull();
+    expect(reconAsset(0, 5000)).toBeNull();
+  });
+  it('信用卡账单提醒:20~26 日,本月账单还没截图才提醒', () => {
+    const keys: [string, string][] = [['ppc', 'PayPay卡'], ['rkc', '乐天卡']];
+    const b = { ppc: { val: 1, pay: '2026-12-27', upd: '2026-12-07' }, rkc: { val: 2, pay: '2026-11-27', upd: '2026-11-21' } };
+    expect(billsDue('2026-12-09', b, keys)).toEqual([]);
+    expect(billsDue('2026-12-22', b, keys).map((x) => x.key)).toEqual(['rkc']);
+    expect(billsDue('2026-12-27', b, keys)).toEqual([]);
+  });
+  it('一次性花销:勾选或备注关键词', () => {
+    expect(isOneOff({ once: true, note: '电视' })).toBe(true);
+    expect(isOneOff({ note: '房租订金' })).toBe(true);
+    expect(isOneOff({ note: '房租' })).toBe(false);
+    expect(isOneOff({ once: false, note: '订金' })).toBe(false);
+  });
+});

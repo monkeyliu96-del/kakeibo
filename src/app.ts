@@ -2,6 +2,7 @@
 import {LG,ZH2EN,ZH2JA,trs,bindUI} from './i18n/translate';
 import {J,mergeDoc} from './sync/merge';
 import {rkParse} from './core/rakuten';
+import {isOneOff,reconPayPay,reconBank,reconAsset,billsDue} from './core/checks';
 import {AUTOR,dd,mkey,nkey,SUBRE,matchManual as matchManualIn,stmtLast as stmtLastIn,stmtOf as stmtOfIn,dedupAutoIds,incDup as incDupIn,dupCharges as dupChargesIn} from './core/dedupe';
 import {sum,prevM,CARD_DAY,isCredit,CARDS,bmOf,flowOf,stockOf,unpaidCardOf,newCardSinceOf,savedSinceOf,MOVE_RE,cashSSmOf,afterSSOf,walletNowOf,ppMOf,ssMOf,cashNowOf,totalOf} from './core/ledger';
 import {b64e,b64d,deriveKey,encryptDoc,decryptDoc} from './sync/crypto';
@@ -103,7 +104,7 @@ const monthData=()=>D.filter(x=>x.date.startsWith(ym));
    AA:朋友还我的钱记成负数支出(默认餐饮),直接冲抵消费;我转给朋友的记成支出。 */
 const PX_CAT='代购',own=x=>x.cat!==PX_CAT&&x.cat!==INV_CAT,ownI=x=>!x.px;
 /* 月度预算只看日常花销:备注里写了搬家 / 初期费用 / 订金等的一次性搬家花销不算(明细和统计里照常显示) */
-const isMv=x=>MOVE_RE.test(String(x.note||'')),budOwn=x=>own(x)&&!isMv(x);
+const isMv=x=>isOneOff(x),budOwn=x=>own(x)&&!isMv(x);
 const pkey=n=>String(n||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
 const pplOf=n=>{const P=(typeof UI!=='undefined'&&UI.ppl)||{},k=pkey(n);if(!k)return '';for(const nm in P){const q=pkey(nm);if(q&&(k===q||k.startsWith(q)))return P[nm]}return ''};
 /* 按转账对象整理已有记录(设置变了之后调用) */
@@ -233,6 +234,7 @@ if(!MT.some(m=>m[0]===F.method))F.method=MT[0][0];
  ${rc.length?`<div class="sec" style="padding-top:8px"><div class="sech"><span>最近常用</span></div><div class="chips rcs">${rc.map((r,i)=>`<button class="chip" data-rc="${i}" style="padding:6px 12px;font-size:14px;max-width:60%;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.note)}</button>`).join('')}</div></div>`:''}
  <div class="lrow dfx"><label for="dt">日期</label><input id="dt" type="date" value="${dv}">${inn?'':(e&&e.rid)?`<span class="vsep"></span><span class="fxl" style="color:var(--mu)">固定(自动)</span>`:`<span class="vsep"></span><label for="fx" class="fxl">固定支出</label><input id="fx" type="checkbox" class="sw"${e&&e.fix?' checked':''}>`}</div>
  ${inn?`<div class="lrow"><label for="ipx" class="fxl">代购回款(不算收入)</label><input id="ipx" type="checkbox" class="sw"${cur&&cur.px?' checked':''}></div>${A.cashW?`<div class="lrow"><label for="idst" class="fxl">收到的钱</label><select id="idst" class="f" style="width:auto;margin:0"><option value="">ゆうちょ</option><option value="cash"${cur&&cur.dst==='cash'?' selected':''}>钱包现金</option></select></div>`:''}`:''}
+ ${inn?'':`<div class="lrow"><label for="once" class="fxl">一次性花销(预算不计)</label><input id="once" type="checkbox" class="sw"${(cur&&isOneOff(cur))?' checked':''}></div>`}
  ${cur?'':`<div class="lrow" id="bfrow"${bfShow(dv)?'':' hidden'}><label for="bf" class="fxl">${inn?'更新钱包现金前已收到(不再加)':'更新钱包现金前已花(不再扣)'}</label><input id="bf" type="checkbox" class="sw"></div>`}
  </div><div class="strip"><span class="yen">¥</span><input id="amt" class="amtin" inputmode="numeric" pattern="[0-9]*" placeholder="0" autocomplete="off" aria-label="金额" value="${esc(av)}">${inn||cur?'':todayBud()}</div>
 <button class="go save" id="save">${cur?'保存修改':'保存'}</button>${cur?'<button class="go alt" id="cancel" style="display:block;width:calc(100% - 48px);margin:12px auto 0">取消</button>':''}</div>`;
@@ -250,7 +252,7 @@ function goalLine(){
  const has=mm=>D.some(x=>x.date.startsWith(mm)&&own(x)),ok=mm=>has(mm)&&monthSpend(mm)<=B.total;
  let st=0;{let mm=prevM(cm);for(let i=0;i<60&&ok(mm);i++){st++;mm=prevM(mm)}}
  if(ym<cm&&has(ym)&&monthSpend(ym)<=B.total&&!(UI.cel||[]).includes(ym)){UI.cel=[...(UI.cel||[]),ym];saveC();setTimeout(()=>{confetti();toast(+ym.slice(5)+'月没有超预算')},350)}
- return `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--ln)"><div class="pb" style="height:6px;margin:0 0 6px"><i style="width:${pc}%;background:var(${over?'--pp':'--ac'})"></i></div><div style="display:flex;justify-content:space-between;font-size:13px;color:var(--mu)"><span>预算 ${yen(B.total)}${mvSpend(ym)?' · 不含搬家 '+yen(mvSpend(ym)):''}${st?' · 连续 '+st+' 个月没超':''}</span><b style="color:var(${over?'--pp':'--in'});font-weight:600">${over?'超出 '+yen(-left):'还剩 '+yen(left)}</b></div></div>`}
+ return `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--ln)"><div class="pb" style="height:6px;margin:0 0 6px"><i style="width:${pc}%;background:var(${over?'--pp':'--ac'})"></i></div><div style="display:flex;justify-content:space-between;font-size:13px;color:var(--mu)"><span>预算 ${yen(B.total)}${mvSpend(ym)?' · 不含一次性花销 '+yen(mvSpend(ym)):''}${st?' · 连续 '+st+' 个月没超':''}</span><b style="color:var(${over?'--pp':'--in'});font-weight:600">${over?'超出 '+yen(-left):'还剩 '+yen(left)}</b></div></div>`}
 function top5(a){
  let top;
  if(T5==='single')top=a.slice().sort((p,q)=>q.amt-p.amt||q.date.localeCompare(p.date)).slice(0,5).map(x=>({nm:x.note||x.cat,sub:x.date.slice(5),amt:x.amt,key:x.note||x.cat}));
@@ -451,7 +453,7 @@ if(t.dataset.st){ST=t.dataset.st;return render()}
   DK='';PF=null;
   /* 编辑朋友还款(负数)时保持负数 */
   {const o=E&&D.find(x=>x.id===E);if(o&&o.amt<0)amt=-amt}
-  const rec={amt,method:F.method,cat:F.cat,note:$('note').value.trim(),date};if($('fx'))rec.fix=$('fx').checked;if(E){const o=D.find(x=>x.id===E);if(o.ptu&&amt<o.amt){o.pt=(o.pt||0)+o.amt-amt;delete o.ptu}Object.assign(o,rec)}else{const nx=Date.now();D.push({id:nx,...rec});if($('bf')&&$('bf').checked&&bfShow(date))A.cashW.ex=[...(A.cashW.ex||[]),nx],saveA()}const was=E;E=null;
+  const rec={amt,method:F.method,cat:F.cat,note:$('note').value.trim(),date};if($('fx'))rec.fix=$('fx').checked;if($('once')){const oc=$('once').checked;rec.once=oc?true:(MOVE_RE.test(rec.note)?false:undefined)}if(E){const o=D.find(x=>x.id===E);if(o.ptu&&amt<o.amt){o.pt=(o.pt||0)+o.amt-amt;delete o.ptu}Object.assign(o,rec)}else{const nx=Date.now();D.push({id:nx,...rec});if($('bf')&&$('bf').checked&&bfShow(date))A.cashW.ex=[...(A.cashW.ex||[]),nx],saveA()}const was=E;E=null;
   save();ym=date.slice(0,7);toast((was?'已修改 ':'已记录 ')+yen(amt));if(NEW&&!was){NEW=false;render()}else{NEW=false;location.hash='#list';render()}
  }
  if(t.id==='exp'||t.id==='expm'){
@@ -581,7 +583,7 @@ function chgBox(p,fm,tot){if(!p)return '';
  if(p.items){const pm=new Map(p.items),cm=new Map(A.assets.map(x=>[x.name,x.val]));
   new Set([...pm.keys(),...cm.keys()]).forEach(n=>{const d=(cm.get(n)||0)-(pm.get(n)||0);if(Math.round(d))rows.push([n,d,!cm.has(n)?'已删除':!pm.has(n)?'新增':'','a:'+n])});
   const adj=cashNow()-p.cash-(inc-out);
-  if(cashSSm()){const dc0=cashNow()-p.cash,nc=newCardSinceOf(LD(),p.date,td),real=dc0+nc;if(Math.round(real))rows.push(['现金 / 存款 实际余额',real,'截图更新','cash']);if(Math.round(nc))rows.push(['新增信用卡消费',-nc,'还没扣款,不是余额减少','cash'])}else{if(inc)rows.push(['收入',inc,'','in']);if(out)rows.push(['支出',-out,'','out']);if(Math.round(adj))rows.push(['现金余额调整',adj,'修改了起算余额或起算日','cash'])}}
+  if(cashSSm()){const dc0=cashNow()-p.cash,nc=newCardSinceOf(LD(),p.date,td),real=dc0+nc;if(Math.round(real))rows.push(['现金 / 存款 实际余额',real,'截图更新','cash']);if(Math.round(nc))rows.push(['新增信用卡消费',-nc,'还没扣款,点开看是哪几笔','cc'])}else{if(inc)rows.push(['收入',inc,'','in']);if(out)rows.push(['支出',-out,'','out']);if(Math.round(adj))rows.push(['现金余额调整',adj,'修改了起算余额或起算日','cash'])}}
  else{if(inc)rows.push(['收入',inc,'','in']);if(out)rows.push(['支出',-out,'','out']);const o=tot-p.total-(inc-out);if(Math.round(o))rows.push(['投资等其他变化',o,'看投资','inv'])}
  const d=tot-p.total;
  return `<div class='box' data-g='o' style='padding:12px 16px 4px'><p class='sub' style='margin:0 0 2px'>和 ${+p.date.slice(5,7)}/${+p.date.slice(8)} 的 ${fm(p.total)} 相比,变化来自:</p>`
@@ -589,6 +591,7 @@ function chgBox(p,fm,tot){if(!p)return '';
   +(p.items?'':`<p class='sub' style='margin:8px 0 0'>从下一次确认开始,会显示每项投资各自的涨跌。</p>`)+`</div>`}
 document.addEventListener('click',e=>{const t=e.target.closest('button[data-chg]');if(!t)return;const k=t.dataset.chg,from=t.dataset.from;
  if(k==='in'||k==='out'){Q={t:'',c:'',m:'',k,r:[from,today()]};LV='list';ym=today().slice(0,7);location.hash='#list';return}
+ if(k==='cc'){Q={t:'',c:'',m:'',k:'out',f:'',cr:1,r:[from,today()]};LV='list';ym=today().slice(0,7);location.hash='#list';return}
  const go=s=>{OPEN[s]=true;render();const b=document.querySelector(`button[data-axp='${s}']`);if(b)b.scrollIntoView({block:'start',behavior:'smooth'})};
  if(k==='cash'){go('cash');return}
  if(k==='inv'||k.startsWith('a:')){go('inv');return}});
@@ -648,7 +651,7 @@ function assetsRaw(){
  const gcard=(()=>{const g=A.goal;if(!g)return `<button class='go alt' data-aed='goal' style='margin:0 0 14px;padding:10px'>＋ 设置储蓄目标</button>`;
   const saved=savedSinceOf(LD(),g.since||today().slice(0,7)+'-01',today(),own,ownI),pc=Math.max(0,Math.min(100,saved/g.target*100)),c=today().slice(0,7),ml=(+g.by.slice(0,4)*12+ +g.by.slice(5))-(+c.slice(0,4)*12+ +c.slice(5)),need=Math.max(0,g.target-saved),done=saved>=g.target;
   return `<div class='box' data-g='o'><div style='display:flex;align-items:center;gap:6px'><h2 style='margin:0;flex:1'>储蓄目标 · ${esc(g.name)}</h2><button class='del' data-aed='goal'>编辑</button><button class='del${ap==='goal'?' on':''}' data-gdel='1'>${ap==='goal'?'确认删除':'删除'}</button></div><div class='pb' style='height:10px;margin:10px 0 6px'><i style='width:${pc}%;background:var(${done?'--in':'--ac'})'></i></div><div style='display:flex;justify-content:space-between;font-size:13.5px'><span>已存 ${saved<0?'−'+yen(-saved):yen(saved)} / ${yen(g.target)}</span><b style='color:var(${done?'--in':'--tx'})'>${done?'已达成':Math.round(pc)+'%'}</b></div><p class='sub' style='margin:6px 0 0;font-size:12.5px'>${done?'目标达成,可以编辑设一个新目标。':ml>0?'到 '+g.by.slice(0,4)+'年'+ +g.by.slice(5)+'月还差 '+yen(need)+',每月约存 '+yen(Math.ceil(need/ml/1000)*1000):'已到期,还差 '+yen(need)}</p></div>`})();
- return h+asnCard()+rtb+chb+trb+gcard+`<div class='box' style='padding:2px 16px'>`+xr('inv','投资资产',A.assets.length?A.assets.length+' 项':'',fm(inv),invb)+xr('cash','现金 / 存款','',fm(oth),cashb)+`</div>`+snapb;
+ return h+chkCards()+asnCard()+rtb+chb+trb+gcard+`<div class='box' style='padding:2px 16px'>`+xr('inv','投资资产',A.assets.length?A.assets.length+' 项':'',fm(inv),invb)+xr('cash','现金 / 存款','',fm(oth),cashb)+`</div>`+snapb;
 }
 document.addEventListener('click',e=>{
  const t=e.target.closest('button');if(!t)return;
@@ -1178,8 +1181,28 @@ function asIn(r,asu){if(r.ext==='ppc'||r.ext==='rkc'){A.bills=Object.assign({},A
  if(r.ext==='jpb'){A.cashSS={val:r.amt,upd:ymd(new Date(r.at))};asu.push('现金(ゆうちょ)');return}
  if(r.ext==='ppb'){A.cashPP={val:r.amt,upd:ymd(new Date(r.at))};asu.push('现金(PayPay残高)');return}
  const x=A.assets.find(z=>z.src===r.ext);
- if(x){x.val=r.amt;x.upd=ymd(new Date(r.at));asu.push(x.name)}
+ if(x){const an=reconAsset(x.val,r.amt);if(an)addChk({id:'as:'+x.name+':'+ymd(new Date(r.at)),title:x.name+(an==='zero'?' 变成了 ¥0':' 一天变化超过 20%'),text:'上次 '+yen(x.val)+',这次截图读到 '+yen(r.amt)+'。如果是截图读错了,重新截一次图更新;确实是转出或大涨大跌就点「知道了」。'});x.val=r.amt;x.upd=ymd(new Date(r.at));asu.push(x.name)}
  else{RV.asn=[...(RV.asn||[]).filter(p=>p.key!==r.ext),{key:r.ext,name:r.merchant||'投资',val:r.amt}];saveRV();asu.push(null)}}
+
+/* 提醒卡片:截图更新后发现数字对不上时,放在资产页顶部,点「知道了」或修正后消失 */
+function addChk(n){RV.chk=[...(RV.chk||[]).filter(z=>z.id!==n.id),n];saveRV()}
+function reconAfter(PRE){
+ const L=LD(),pm=n=>(n>=0?'+':'−')+yen(Math.abs(n));
+ if(PRE.pp&&A.cashPP&&A.cashPP.upd>PRE.pp.upd){const r=reconPayPay(L,PRE.pp,A.cashPP);
+  if(r&&Math.abs(r.diff)>=500){const sus=r.suspects.map(id=>D.find(x=>x.id===id)).filter(Boolean);
+   addChk({id:'pp:'+r.to,title:'PayPay残高和记账对不上',text:`${+r.from.slice(5,7)}/${+r.from.slice(8)} → ${+r.to.slice(5,7)}/${+r.to.slice(8)}:残高实际 ${pm(r.actual)},按记账只应该 ${pm(r.expected)},差 ${pm(r.diff)}。`+(sus.length?`「${sus[0].note||sus[0].cat}」 ${yen(sus[0].amt)} 金额正好等于差额,它可能其实是用 PayPay残高 付的,现在被记成了信用卡。`:(r.diff<0?'可能有一笔用残高付的款没记,或被记成了信用卡。':'可能有一笔充值或收入没记。')),fix:sus.length?{id:sus[0].id,method:'paypay',nm:sus[0].note||sus[0].cat}:null})}}
+ if(PRE.ss&&A.cashSS&&A.cashSS.upd>PRE.ss.upd){const r=reconBank(L,PRE.ss,A.cashSS,!!A.cashW);
+  if(r&&Math.abs(r.diff)>=1000)addChk({id:'bank:'+r.to,title:'ゆうちょ余额和记账对不上',text:`${+r.from.slice(5,7)}/${+r.from.slice(8)} → ${+r.to.slice(5,7)}/${+r.to.slice(8)}:余额实际 ${pm(r.actual)},按记账只应该 ${pm(r.expected)},差 ${pm(r.diff)}。可能有转账、ATM取款、投资入金或收入没记。`})}}
+function chkCards(){
+ const ym0=today().slice(0,7),out=[];
+ (RV.chk||[]).forEach(n=>out.push(`<div class='box' style='border-color:var(--pp)'><p style='font-size:16px;font-weight:700;margin:0 0 4px'>${esc(n.title)}</p><p class='sub' style='margin:0 0 8px'>${esc(n.text)}</p><div class='chips' style='margin:0'>${n.fix?`<button class='chip' data-chkfix='${esc(n.id)}'>把「${esc(n.fix.nm)}」改成 PayPay残高</button>`:''}<button class='chip' data-chkx='${esc(n.id)}'>知道了</button></div></div>`));
+ const due=billsDue(today(),A.bills,CARDS.map(c=>[c[1],c[2]])).filter(b=>!(RV.bd&&RV.bd[b.key]===ym0));
+ due.forEach(b=>out.push(`<div class='box'><p style='font-size:16px;font-weight:700;margin:0 0 4px'>${esc(b.name)}账单还没更新</p><p class='sub' style='margin:0 0 8px'>${b.last?'上次更新是 '+(+b.last.slice(5,7))+'/'+(+b.last.slice(8))+',':''}27 日扣款。打开账单页双击手机背面更新一次,就能核对记账有没有漏。</p><div class='chips' style='margin:0'><button class='chip' data-bdx='${esc(b.key)}'>本月不再提醒</button></div></div>`));
+ return out.join('')}
+document.addEventListener('click',e=>{const f=e.target.closest('button[data-chkfix]'),x=e.target.closest('button[data-chkx]'),b=e.target.closest('button[data-bdx]');
+ if(f){const n=(RV.chk||[]).find(z=>z.id===f.dataset.chkfix);if(n&&n.fix){const t=D.find(z=>z.id===n.fix.id);if(t){t.method=n.fix.method;save();toast('已改成 PayPay残高')}RV.chk=RV.chk.filter(z=>z!==n);saveRV();try{autoSnap()}catch(err){}render()}return}
+ if(x){RV.chk=(RV.chk||[]).filter(z=>z.id!==x.dataset.chkx);saveRV();render();return}
+ if(b){RV.bd=Object.assign({},RV.bd,{[b.dataset.bdx]:today().slice(0,7)});saveRV();render()}});
 function asnCard(){const ps=RV.asn||[];if(!ps.length)return '';
  return ps.map(p=>`<div class='box'><p class='sub' style='margin:0'>截图识别到</p><p style='font-size:18px;font-weight:700;margin:2px 0 6px'>${esc(p.name)} ${yen(p.val)}</p><p class='sub' style='margin:0 0 8px'>要更新哪一项?选一次就行,以后同一个 App 的截图会自动更新它。</p><div class='chips' style='margin:0'>${A.assets.filter(x=>!x.src).map(x=>`<button class='chip' data-asl='${esc(p.key)}' data-to='${x.id}'>更新「${esc(x.name)}」</button>`).join('')}<button class='chip' data-asl='${esc(p.key)}' data-to='new'>新建「${esc(p.name)}」</button><button class='chip' data-asl='${esc(p.key)}' data-to='x'>忽略</button></div></div>`).join('')}
 document.addEventListener('click',e=>{const t=e.target.closest('button[data-asl]');if(!t)return;const p=(RV.asn||[]).find(z=>z.key===t.dataset.asl);if(!p)return;const to=t.dataset.to;
@@ -1199,6 +1222,7 @@ async function pullInbox(){
  if(error||!data||!data.length)return {ids:[],n:0};
  let n=0;const claimed=new Set();
  const asu=[];
+ const PRE={pp:A.cashPP?{...A.cashPP}:null,ss:A.cashSS?{...A.cashSS}:null};
  let inN=0;
  data.forEach(r=>{if(r.src==='as'){asIn(r,asu);return}
   /* 截图读到「用了积分」后的实付金额比已有的那笔少 → 改成实付(CSV 里是含积分的总额) */
@@ -1222,6 +1246,7 @@ async function pullInbox(){
   const pt=pplOf(note),cat=pt==='aa'?'餐饮':pt==='px'?PX_CAT:(guess(note)||'其他'),id=nid();D.push({id,amt:r.amt,method,cat,note,date,ref,...(r.src==='pp'&&ref.startsWith('pp:')?{via:'ss'}:{}),...(fixOf(note)?{fix:true}:{})});n++;
   /* 第一次出现的店认不出分类 → 首页让你选一次,之后同名的店自动沿用 */
   if(cat==='其他'&&note){RV.ac=[...(RV.ac||[]),id];saveRV()}});
+ try{reconAfter(PRE)}catch(e){}
  if(inN){saveA();setTimeout(()=>{toast('记了 '+inN+' 笔收入');render()},200)}
  if(asu.length){saveA();try{autoSnap()}catch(e){}const ok=asu.filter(Boolean),nw=asu.length-ok.length;setTimeout(()=>{toast((ok.length?'已更新资产:'+ok.join('、'):'')+(nw?(ok.length?',':'')+'有 '+nw+' 项新资产待确认,在资产页选一下':''));render()},300)}
  save();if(n)setTimeout(()=>{if(!(document.activeElement&&document.activeElement.matches('#app input,#app textarea')))render()},0);
