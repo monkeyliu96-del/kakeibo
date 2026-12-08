@@ -1239,7 +1239,7 @@ async function pullInbox(){
  let inN=0;
  data.forEach(r=>{if(r.src==='as'){asIn(r,asu);return}
   /* 截图读到「用了积分」后的实付金额比已有的那笔少 → 改成实付(CSV 里是含积分的总额) */
-  if(r.src==='pp'&&r.ext){const z=D.find(x=>x.ref&&rnum(x.ref)===rnum(r.ext));if(z){if(r.amt>0&&r.amt<z.amt){ptFix(z,r.amt);n++}return}}
+  if(r.src==='pp'&&r.ext){const z=D.find(x=>x.ref&&rnum(x.ref)===rnum(r.ext));if(z){if(r.amt>0&&r.amt<z.amt){ptFix(z,r.amt);n++}else if(r.amt===z.amt&&z.ptu){delete z.ptu;n++}return}}
   /* 没读到取引番号:同一天、同店名、含积分的那笔 → 当作同一笔 */
   if(r.src==='pp'&&!r.ext){const z=ptTwin(r.amt,ymd(new Date(r.at)),r.merchant);if(z){ptFix(z,r.amt);n++;return}}
   /* 朋友转给我的钱(截图)→ 收入;取引番号和 CSV 一致,月底导入不会重复 */
