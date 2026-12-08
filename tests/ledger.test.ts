@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  prevM, isCredit, bmOf, flowOf, stockOf, walletNowOf, unpaidCardOf, cashNowOf, totalOf,
+  prevM, isCredit, bmOf, flowOf, stockOf, walletNowOf, newCardSinceOf, unpaidCardOf, cashNowOf, totalOf,
   type Tx, type Assets, type Ledger,
 } from '../src/core/ledger';
 
@@ -200,5 +200,18 @@ describe('银行支付方式', () => {
     const A = assets({ cashSS: { val: 100000, upd: '2026-11-30' } });
     const L = led([tx(2000, 'bank', '2026-12-01'), tx(500, 'cash', '2026-12-01')], A);
     expect(cashNowOf(L, yen)).toBe(100000 - 2500);
+  });
+});
+
+describe('较昨天:新增信用卡', () => {
+  it('只算昨天之后刷的信用卡,不算现金、PayPay余额和之前的', () => {
+    const D = [
+      tx(500, 'card', '2026-12-07'), // 昨天:不算
+      tx(942, 'card', '2026-12-08'),
+      tx(545, 'rakuten', '2026-12-08'),
+      tx(35955, 'paypay', '2026-12-08'), // PayPay余额:不算
+      tx(100, 'cash', '2026-12-08'),
+    ];
+    expect(newCardSinceOf(led(D, assets()), '2026-12-07', '2026-12-08')).toBe(1487);
   });
 });

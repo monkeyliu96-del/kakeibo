@@ -3,7 +3,7 @@ import {LG,ZH2EN,ZH2JA,trs,bindUI} from './i18n/translate';
 import {J,mergeDoc} from './sync/merge';
 import {rkParse} from './core/rakuten';
 import {AUTOR,dd,mkey,nkey,SUBRE,matchManual as matchManualIn,stmtLast as stmtLastIn,stmtOf as stmtOfIn,dedupAutoIds,incDup as incDupIn,dupCharges as dupChargesIn} from './core/dedupe';
-import {sum,prevM,CARD_DAY,isCredit,CARDS,bmOf,flowOf,stockOf,unpaidCardOf,cashSSmOf,afterSSOf,walletNowOf,ppMOf,ssMOf,cashNowOf,totalOf} from './core/ledger';
+import {sum,prevM,CARD_DAY,isCredit,CARDS,bmOf,flowOf,stockOf,unpaidCardOf,newCardSinceOf,cashSSmOf,afterSSOf,walletNowOf,ppMOf,ssMOf,cashNowOf,totalOf} from './core/ledger';
 import {b64e,b64d,deriveKey,encryptDoc,decryptDoc} from './sync/crypto';
 const FRESH=(()=>{try{return !localStorage.getItem('kakeibo.v1')&&!localStorage.getItem('kakeibo.cfg.v1')}catch(e){return true}})();
 const HK='kakeibo.hint.v1';
@@ -578,7 +578,7 @@ function chgBox(p,fm,tot){if(!p)return '';
  if(p.items){const pm=new Map(p.items),cm=new Map(A.assets.map(x=>[x.name,x.val]));
   new Set([...pm.keys(),...cm.keys()]).forEach(n=>{const d=(cm.get(n)||0)-(pm.get(n)||0);if(Math.round(d))rows.push([n,d,!cm.has(n)?'已删除':!pm.has(n)?'新增':'','a:'+n])});
   const adj=cashNow()-p.cash-(inc-out);
-  if(cashSSm()){const dc0=cashNow()-p.cash;if(Math.round(dc0))rows.push(['现金 / 存款',dc0,'截图更新','cash'])}else{if(inc)rows.push(['收入',inc,'','in']);if(out)rows.push(['支出',-out,'','out']);if(Math.round(adj))rows.push(['现金余额调整',adj,'修改了起算余额或起算日','cash'])}}
+  if(cashSSm()){const dc0=cashNow()-p.cash,nc=newCardSinceOf(LD(),p.date,td),real=dc0+nc;if(Math.round(real))rows.push(['现金 / 存款 实际余额',real,'截图更新','cash']);if(Math.round(nc))rows.push(['新增信用卡消费',-nc,'还没扣款,不是余额减少','cash'])}else{if(inc)rows.push(['收入',inc,'','in']);if(out)rows.push(['支出',-out,'','out']);if(Math.round(adj))rows.push(['现金余额调整',adj,'修改了起算余额或起算日','cash'])}}
  else{if(inc)rows.push(['收入',inc,'','in']);if(out)rows.push(['支出',-out,'','out']);const o=tot-p.total-(inc-out);if(Math.round(o))rows.push(['投资等其他变化',o,'看投资','inv'])}
  const d=tot-p.total;
  return `<div class='box' data-g='o' style='padding:12px 16px 4px'><p class='sub' style='margin:0 0 2px'>和 ${+p.date.slice(5,7)}/${+p.date.slice(8)} 的 ${fm(p.total)} 相比,变化来自:</p>`

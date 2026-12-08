@@ -97,6 +97,10 @@ export function unpaidCardOf({ D, A }: Ledger, d: string | null | undefined, yen
 
 /* 现金 = ゆうちょ(减去还没扣的上月信用卡)+ PayPay残高 + 钱包现金;
    两者都没截过图时才按「起算余额 + 收入 − 支出」推算 */
+/* from 之后(含到 to)新刷的信用卡:这部分只是多了一笔「将来要扣」的账,ゆうちょ/PayPay 里的钱并没有少 */
+export const newCardSinceOf = ({ D }: Ledger, from: string, to: string): number =>
+  sum(D.filter((x) => x.date > from && x.date <= to && isCredit(x.method)));
+
 export const cashSSmOf = ({ A }: Ledger): boolean => !!(A.cashSS || A.cashPP);
 
 /* 截图之后记的现金 / PayPay余额消费也要算进来(信用卡部分已在 unpaidCard 里) */
