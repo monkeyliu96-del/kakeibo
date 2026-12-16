@@ -121,15 +121,20 @@ export const ssMOf = ({ A }: Ledger): string[] => (A.cashW ? ['bank'] : ['cash',
 
 export const ppMOf = ({ A }: Ledger): string[] => (A.cashSS || A.cashW ? ['paypay'] : ['paypay', 'cash']);
 
+/* 从 PayPay 截图 / 通知记进来的收入(ref 以 pp: 或 pi: 开头),钱进了 PayPay残高 */
+export const PAYPAY_IN = /^(pp|pi):/;
+export const isPayPayIn = (x: { ref?: unknown }): boolean => PAYPAY_IN.test(String(x.ref ?? ''));
+
 export const cashNowOf = (L: Ledger, yen: (n: number) => string = String): number => {
   const { A } = L;
   if (cashSSmOf(L)) {
     const s = A.cashSS ? A.cashSS.upd : null, p = A.cashPP ? A.cashPP.upd : null;
     return (
       (A.cashSS
-        ? A.cashSS.val - unpaidCardOf(L, s, yen).v - afterSSOf(L, s, ssMOf(L)) + sum(A.inc.filter((x) => x.date > (s as string) && x.dst !== 'cash'))
+        ? A.cashSS.val - unpaidCardOf(L, s, yen).v - afterSSOf(L, s, ssMOf(L)) + sum(A.inc.filter((x) => x.date > (s as string) && x.dst !== 'cash' && !(A.cashPP && isPayPayIn(x))))
         : 0) +
-      (A.cashPP ? A.cashPP.val - afterSSOf(L, p, ppMOf(L)) : 0) +
+      /* PayPay 收到的钱(代购回款等)进的是 PayPay残高,不是ゆうちょ;截图当天收到的已包含在截图余额里 */
+      (A.cashPP ? A.cashPP.val - afterSSOf(L, p, ppMOf(L)) + sum(A.inc.filter((x) => x.date > (p as string) && x.dst !== 'cash' && isPayPayIn(x))) : 0) +
       walletNowOf(L)
     );
   }

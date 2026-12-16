@@ -137,6 +137,19 @@ describe('现金 cashNow', () => {
     expect(cashNowOf(led(D, A), yen)).toBe(545600 + 20000 - 777);
   });
 
+  it('PayPay 收到的钱(ref 以 pp: 开头)进 PayPay残高,不重复算进ゆうちょ', () => {
+    const pin = { id: 'p', amt: 74000, method: '', date: '2026-11-25', ref: 'pp:123' };
+    const A = assets({ inc: [pin], cashSS: { val: 500000, upd: '2026-11-20' }, cashPP: { val: 74000, upd: '2026-11-25' } });
+    // PayPay 截图当天收到的,已经在截图余额里:只算一次
+    expect(cashNowOf(led([], A), yen)).toBe(500000 + 74000);
+    // PayPay 截图之后才收到的:加进 PayPay 这一边,ゆうちょ那边不加
+    const B = assets({ inc: [{ ...pin, date: '2026-11-26' }], cashSS: { val: 500000, upd: '2026-11-20' }, cashPP: { val: 1000, upd: '2026-11-25' } });
+    expect(cashNowOf(led([], B), yen)).toBe(500000 + 1000 + 74000);
+    // 没有 PayPay 截图时,仍按原来加在ゆうちょ里
+    const C = assets({ inc: [pin], cashSS: { val: 500000, upd: '2026-11-20' } });
+    expect(cashNowOf(led([], C), yen)).toBe(500000 + 74000);
+  });
+
   it('设了钱包现金:现金消费改从钱包里减,不再从ゆうちょ减', () => {
     const A = assets({ inc, cashSS: { val: 500000, upd: '2026-11-20' }, cashW: { val: 10000, upd: '2026-11-18' } });
     expect(cashNowOf(led(D, A), yen)).toBe(500000 - 3400 + 50000 + (10000 - 1000));

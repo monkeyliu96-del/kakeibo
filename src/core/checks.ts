@@ -1,4 +1,4 @@
-import { type Ledger, type Tx, isCredit, sum, MOVE_RE } from './ledger';
+import { type Ledger, type Tx, isCredit, sum, MOVE_RE, PAYPAY_IN } from './ledger';
 
 /* 一次性花销:记账时勾了「一次性」,或备注里写了搬家 / 初期费用 / 订金等(明确取消勾选 once=false 则不算)。月度预算不算它 */
 export const isOneOff = (x: { once?: unknown; note?: unknown }): boolean => (x.once === false ? false : !!x.once || MOVE_RE.test(String(x.note ?? '')));
@@ -14,8 +14,6 @@ export interface Recon {
   diff: number; // actual − expected;负数 = 余额比记账推算的少
   suspects: (string | number)[]; // 可能记错支付方式的信用卡那几笔 id
 }
-
-const PAYPAY_IN = /^(pp|pi):/;
 
 /* PayPay 残高:两次截图之间,余额的实际变化 和 记账推算的变化(收到的钱 − 用残高付的款)对不对得上 */
 export function reconPayPay({ D, A }: Ledger, old: { val: number; upd: string }, neu: { val: number; upd: string }): Recon | null {
