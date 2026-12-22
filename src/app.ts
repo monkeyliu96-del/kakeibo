@@ -785,12 +785,12 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
 const REFUND_RE=/返金|返品|払い?戻|キャンセル|取消|取り消し/;
 function autoRefund(date,amt,note,ref,method){
  if(!(amt>0)||D.some(x=>x.ref===ref))return false;
- const k=pkey(note).slice(0,8);if(k.length<2)return false;
+ const k=pkey(note);if(k.length<3)return false;
  const t=new Date(date).getTime(),done=new Set(D.filter(x=>x.rf).map(x=>x.rf));
- const c=D.filter(x=>x.amt>=amt&&x.date<=date&&!x.rf&&!done.has(x.id)&&(t-new Date(x.date).getTime())<150*864e5&&(pkey(x.note).startsWith(k)||k.startsWith(pkey(x.note).slice(0,8))))
-  .sort((p,q)=>(p.amt===amt?0:1)-(q.amt===amt?0:1)||(q.date>p.date?1:-1))[0];
- if(!c)return false;
- D.push({id:nid(),amt:-amt,method:c.method||method,cat:c.cat,note:'退款 '+(c.note||note),date,ref,rf:c.id});return true}
+ /* 只在「同店 + 金额完全一样 + 恰好只有一笔」时自动冲减;部分退款、有多笔候选、对不上的都交给你确认,宁可多问也不记错 */
+ const c=D.filter(x=>x.amt===amt&&x.date<=date&&!x.rf&&!done.has(x.id)&&(t-new Date(x.date).getTime())<90*864e5&&pkey(x.note)===k);
+ if(c.length!==1)return false;
+ D.push({id:nid(),amt:-amt,method:c[0].method||method,cat:c[0].cat,note:'退款 '+(c[0].note||note),date,ref,rf:c[0].id});return true}
 function importPay(t){
  const rows=parseCSV(t.replace(/^﻿/,'')),hi=rows.findIndex(r=>r.some(x=>x.includes('取引日')));
  if(hi<0){toast('没有找到「取引日」列,请确认是 PayPay 导出的 CSV');return}
