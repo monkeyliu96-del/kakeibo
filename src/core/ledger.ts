@@ -23,6 +23,7 @@ export interface Assets {
   cashSS?: Snap | null; // ゆうちょ 截图
   cashPP?: Snap | null; // PayPay 余额截图
   cashW?: Wallet | null; // 钱包现金
+  xf?: Tx[]; // ゆうちょ → PayPay残高 的充值(转移,不算收支)
   bills?: Record<string, Bill>;
   [k: string]: unknown;
 }
@@ -125,16 +126,19 @@ export const ppMOf = ({ A }: Ledger): string[] => (A.cashSS || A.cashW ? ['paypa
 export const PAYPAY_IN = /^(pp|pi):/;
 export const isPayPayIn = (x: { ref?: unknown }): boolean => PAYPAY_IN.test(String(x.ref ?? ''));
 
+/* 从ゆうちょ充值到 PayPay残高:对ゆうちょ是减少,对 PayPay 是增加,合起来总钱数不变。截图当天的已含在截图余额里 */
+export const xfAfterOf = ({ A }: Ledger, d: string | null | undefined): number => (d ? sum((A.xf || []).filter((x) => x.date > d)) : 0);
+
 export const cashNowOf = (L: Ledger, yen: (n: number) => string = String): number => {
   const { A } = L;
   if (cashSSmOf(L)) {
     const s = A.cashSS ? A.cashSS.upd : null, p = A.cashPP ? A.cashPP.upd : null;
     return (
       (A.cashSS
-        ? A.cashSS.val - unpaidCardOf(L, s, yen).v - afterSSOf(L, s, ssMOf(L)) + sum(A.inc.filter((x) => x.date > (s as string) && x.dst !== 'cash' && !(A.cashPP && isPayPayIn(x))))
+        ? A.cashSS.val - unpaidCardOf(L, s, yen).v - afterSSOf(L, s, ssMOf(L)) - xfAfterOf(L, s) + sum(A.inc.filter((x) => x.date > (s as string) && x.dst !== 'cash' && !(A.cashPP && isPayPayIn(x))))
         : 0) +
       /* PayPay 收到的钱(代购回款等)进的是 PayPay残高,不是ゆうちょ;截图当天收到的已包含在截图余额里 */
-      (A.cashPP ? A.cashPP.val - afterSSOf(L, p, ppMOf(L)) + sum(A.inc.filter((x) => x.date > (p as string) && x.dst !== 'cash' && isPayPayIn(x))) : 0) +
+      (A.cashPP ? A.cashPP.val - afterSSOf(L, p, ppMOf(L)) + xfAfterOf(L, p) + sum(A.inc.filter((x) => x.date > (p as string) && x.dst !== 'cash' && isPayPayIn(x))) : 0) +
       walletNowOf(L)
     );
   }

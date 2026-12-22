@@ -301,3 +301,23 @@ describe('截图对账', () => {
     expect(isOneOff({ once: false, note: '订金' })).toBe(false);
   });
 });
+
+describe('ゆうちょ → PayPay 充值(转移)', () => {
+  const xf = [{ id: 'x1', amt: 10114, method: 'bank', date: '2026-12-20', ref: 'pp:c1' }, { id: 'x2', amt: 4901, method: 'bank', date: '2026-12-19', ref: 'pp:c2' }];
+  it('两边的截图都在充值之前:ゆうちょ减、PayPay加,总数不变', () => {
+    const A = assets({ cashSS: { val: 500000, upd: '2026-12-17' }, cashPP: { val: 1000, upd: '2026-12-17' }, xf });
+    expect(cashNowOf(led([], A), yen)).toBe(500000 + 1000);
+  });
+  it('只有ゆうちょ截图在充值之前:总数少了充值额(钱在PayPay里,等PayPay截图才算)', () => {
+    const A = assets({ cashSS: { val: 500000, upd: '2026-12-17' }, cashPP: { val: 1000, upd: '2026-12-21' }, xf });
+    expect(cashNowOf(led([], A), yen)).toBe(500000 - 15015 + 1000);
+  });
+  it('对账:有充值记录,ゆうちょ和 PayPay 的差额都变成 0', () => {
+    const D = [tx(4901, 'paypay', '2026-12-19', { ref: 'pp:p1' })];
+    const A = assets({ xf });
+    const pp = reconPayPay(led(D, A), { val: 100, upd: '2026-12-18' }, { val: 100 + 15015 - 4901, upd: '2026-12-22' });
+    expect(pp?.diff).toBe(0);
+    const bk = reconBank(led([], A), { val: 500000, upd: '2026-12-17' }, { val: 500000 - 15015, upd: '2026-12-22' }, false);
+    expect(bk?.diff).toBe(0);
+  });
+});

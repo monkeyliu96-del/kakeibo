@@ -70,7 +70,7 @@ export function mergeDoc(l: Doc, r: Doc | null | undefined, b?: Doc | null): Doc
   const oa: Record<string, unknown> = {};
   o.A = oa;
   new Set([...Object.keys(la), ...Object.keys(ra)]).forEach((k) => {
-    if (k === 'inc' || k === 'assets') oa[k] = mergeArr(la[k], ra[k], hb ? ba[k] : null, (x) => (x.ref ? 'f:' + x.ref : 'i:' + x.id));
+    if (k === 'inc' || k === 'assets' || k === 'xf') oa[k] = mergeArr(la[k], ra[k], hb ? ba[k] : null, (x) => (x.ref ? 'f:' + x.ref : 'i:' + x.id));
     else if (k === 'snaps') oa[k] = mergeArr(la[k], ra[k], hb ? ba[k] : null, (x) => 'd:' + x.date);
     else oa[k] = mergeVal(la[k], ra[k], ba[k], hb, lw);
   });

@@ -21,8 +21,9 @@ export function reconPayPay({ D, A }: Ledger, old: { val: number; upd: string },
   const inWin = (d: string) => d > old.upd && d <= neu.upd;
   const inc = sum(A.inc.filter((x: Tx) => inWin(x.date) && PAYPAY_IN.test(String(x.ref ?? '')) && x.dst !== 'cash'));
   const out = sum(D.filter((x) => inWin(x.date) && x.method === 'paypay'));
+  const topup = sum((A.xf || []).filter((x: Tx) => inWin(x.date)));
   const actual = neu.val - old.val;
-  const expected = inc - out;
+  const expected = inc - out + topup;
   const diff = actual - expected;
   const suspects = diff < 0 ? D.filter((x) => inWin(x.date) && isCredit(x.method) && x.amt === -diff).map((x) => x.id) : [];
   return { kind: 'pp', from: old.upd, to: neu.upd, oldVal: old.val, newVal: neu.val, actual, expected, diff, suspects };
@@ -45,7 +46,7 @@ export function reconBank({ D, A }: Ledger, old: { val: number; upd: string }, n
   const inWin = (d: string) => d > old.upd && d <= neu.upd;
   const ms = cashWallet ? ['bank'] : ['bank', 'cash'];
   const inc = sum(A.inc.filter((x: Tx) => inWin(x.date) && !PAYPAY_IN.test(String(x.ref ?? '')) && x.dst !== 'cash'));
-  const out = sum(D.filter((x) => inWin(x.date) && ms.includes(x.method)));
+  const out = sum(D.filter((x) => inWin(x.date) && ms.includes(x.method))) + sum((A.xf || []).filter((x: Tx) => inWin(x.date)));
   const actual = neu.val - old.val;
   const expected = inc - out;
   return { kind: 'bank', from: old.upd, to: neu.upd, oldVal: old.val, newVal: neu.val, actual, expected, diff: actual - expected, suspects: [] };
