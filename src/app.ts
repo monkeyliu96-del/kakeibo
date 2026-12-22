@@ -783,21 +783,23 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
  if(t.dataset.dupok!==undefined){UI.dupok=[...(UI.dupok||[]),t.dataset.dupok];saveC();toast('已标记为正常扣款,不再提醒');render();return}});
 /* 退款:找到原来那笔消费(同店、金额不少于退款、日期在前),就自动记一笔负的支出(同卡同分类),不用你手动记 */
 const REFUND_RE=/返金|返品|払い?戻|キャンセル|取消|取り消し/;
-function autoRefund(date,amt,note,ref,method){
- if(!(amt>0)||D.some(x=>x.ref===ref))return false;
- const k=pkey(note);if(k.length<3)return false;
- const t=new Date(date).getTime(),done=new Set(D.filter(x=>x.rf).map(x=>x.rf));
- /* 只在「同店 + 金额完全一样 + 恰好只有一笔」时自动冲减;部分退款、有多笔候选、对不上的都交给你确认,宁可多问也不记错 */
- const c=D.filter(x=>x.amt===amt&&x.date<=date&&!x.rf&&!done.has(x.id)&&(t-new Date(x.date).getTime())<90*864e5&&pkey(x.note)===k);
+function autoRefund(date,amt,note,ref,method,byRef){
+ /* PayPay 的退款和原消费用同一个取引番号 → 按番号精确对上;没有番号的(乐天卡)才退而求其次:同店同额且只有一笔候选 */
+ const rr=ref+':rf';if(!(amt>0))return false;if(D.some(x=>x.ref===rr))return 'dup';
+ const done=new Set(D.filter(x=>x.rf).map(x=>x.rf));let c;
+ if(byRef){const o=D.find(x=>x.ref===ref&&!x.rf);c=o&&o.amt>=amt&&!done.has(o.id)?[o]:[]}
+ else{if(D.some(x=>x.ref===ref))return false;const k=pkey(note);if(k.length<3)return false;const t=new Date(date).getTime();
+  c=D.filter(x=>x.amt===amt&&x.date<=date&&!x.rf&&!done.has(x.id)&&(t-new Date(x.date).getTime())<90*864e5&&pkey(x.note)===k)}
  if(c.length!==1)return false;
- D.push({id:nid(),amt:-amt,method:c[0].method||method,cat:c[0].cat,note:'退款 '+(c[0].note||note),date,ref,rf:c[0].id});return true}
+ D.push({id:nid(),amt:-amt,method:c[0].method||method,cat:c[0].cat,note:'退款 '+(c[0].note||note),date,ref:rr,rf:c[0].id});return true}
 function importPay(t){
  const rows=parseCSV(t.replace(/^﻿/,'')),hi=rows.findIndex(r=>r.some(x=>x.includes('取引日')));
  if(hi<0){toast('没有找到「取引日」列,请确认是 PayPay 导出的 CSV');return}
  const H=rows[hi],col=n=>H.findIndex(x=>x.includes(n)),di=col('取引日'),oi=col('出金金額'),ii=col('入金金額'),ci=col('取引内容'),mi=col('取引先'),ti=col('取引方法'),ni=col('取引番号');
  if(oi<0){toast('没有找到「出金金額」列');return}
  let add=0,dup=0,sus=0,rec=0,trf=0,inA=0,ptN=0,xfN=0,rfN=0;const claimed=new Set(),items=[],ign={},unc=[],yn=v=>num((v||'').replace(/[,円]/g,''));
- rows.slice(hi+1).forEach(r=>{
+ const body=rows.slice(hi+1),isRf=r=>REFUND_RE.test(ci>=0?r[ci]||'':'');
+ [...body.filter(r=>!isRf(r)),...body.filter(isRf)].forEach(r=>{
   const kind=ci>=0?(r[ci]||'').trim():'',out=yn(r[oi]),inn=ii>=0?yn(r[ii]):NaN;
   const m=(r[di]||'').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);if(!m)return;
   const date=m[1]+'-'+pad(+m[2])+'-'+pad(+m[3]),note=((mi>=0&&r[mi]?r[mi]:kind)).normalize('NFKC').replace(/\*+$/,'').trim();
@@ -821,7 +823,7 @@ function importPay(t){
   if(/チャージ/.test(kind)&&amt>0&&/ゆうちょ|郵便|銀行/.test((ti>=0?r[ti]||'':'')+(mi>=0?r[mi]||'':''))){
    A.xf=A.xf||[];if(A.xf.some(z=>z.ref===ref)){return}
    A.xf.push({id:nid(),amt:Math.round(amt),date,ref,note:note||'充值',method:'bank'});xfN++;return}
-  if(REFUND_RE.test(kind+note)&&inn>0&&!(out>0)&&autoRefund(date,Math.round(inn),note,ref,vm('paypay'))){rfN++;add++;return}
+  if(REFUND_RE.test(kind)&&inn>0&&!(out>0)){const q=autoRefund(date,Math.round(inn),note,ref,vm('paypay'),true);if(q){if(q==='dup')dup++;else{rfN++;add++}return}}
   if(/チャージ|投資|ポイント/.test(kind)||!(amt>0)){const k=kind||'其他';ign[k]=(ign[k]||0)+1;return}
   if(D.some(x=>x.ref===ref)||A.inc.some(x=>x.ref===ref)||RV.dis.includes(ref)||items.some(x=>x.ref===ref))return;
   items.push({ref,date,amt:Math.round(amt),dir:out>0?'out':'in',kind,note})});
@@ -850,7 +852,7 @@ async function importRakuten(files){
    const k=x.date+':'+x.amt+':'+x.note;seen[k]=(seen[k]||0)+1;const ref='rk:'+(r.card||'')+':'+k+':'+seen[k];
    if(/PAYPAY|ペイペイ/i.test(x.note)){ign['PayPay 充值']=(ign['PayPay 充值']||0)+1;return}
    {const z=D.find(z=>z.ref===ref);if(z){if(sm&&z.date.slice(0,7)<sm&&!z.bm)z.bm=sm;dup++;return}}
-   if(x.neg&&autoRefund(x.date,x.amt,x.note,ref,vm('rakuten'))){add++;return}
+   if(x.neg){const q=autoRefund(x.date,x.amt,x.note,ref,vm('rakuten'));if(q){if(q==='dup')dup++;else add++;return}}
    if(x.neg){if(!A.inc.some(z=>z.ref===ref)&&!RV.dis.includes(ref))items.push({ref,date:x.date,amt:x.amt,dir:'in',kind:'退款',note:x.note,method:vm('rakuten')});return}
    /* 店名带「1回」的行是 PDF 排版错位读出来的,大多是已有消费的重复:找得到同店同额的就跳过,找不到的交给你确认 */
    if(/\s1回$/.test(x.note)){const nm=x.note.replace(/\s*1回$/,''),k0=mkey(nm).slice(0,10),t0=new Date(x.date).getTime();
