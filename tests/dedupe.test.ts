@@ -135,3 +135,14 @@ describe('dupCharges:疑似重复扣款', () => {
     expect(dupCharges(D, undefined, '2026-10').map((g) => g.n)).toEqual(['A店']);
   });
 });
+
+describe('stmtOf:截图的取引番号和明细不同 → 是两笔', () => {
+  const csv = { id: 1, amt: 1000, method: 'paypay', date: '2026-12-21', ref: 'pp:05142881329136713732', note: 'ブッダスパイス' } as Entry;
+  it('金额相同、差一天、但取引番号不同:不当成重复', () => {
+    expect(stmtOf([csv], 1000, '2026-12-22', 'paypay', new Set(), '05143567304134680576')).toBeUndefined();
+  });
+  it('取引番号相同,或截图没读到番号:仍按原来的规则当成同一笔', () => {
+    expect(stmtOf([csv], 1000, '2026-12-21', 'paypay', new Set(), '05142881329136713732')).toBe(csv);
+    expect(stmtOf([csv], 1000, '2026-12-22', 'paypay', new Set())).toBe(csv);
+  });
+});

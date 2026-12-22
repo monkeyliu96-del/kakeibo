@@ -39,8 +39,11 @@ export const stmtLast = (D: Entry[], m: string): string =>
   D.reduce((a, z) => (z.ref && !AUTOR.test(z.ref) && z.via !== 'ss' && z.method === m && z.date > a ? z.date : a), '');
 
 /* 自动记的那笔,如果已经有从明细导入的同一笔(同金额、同支付方式、日期差 ≤1 天)→ 以导入的为准 */
-export const stmtOf = (D: Entry[], amt: number, date: string, method: string, claimed: Set<Tx['id']>): Entry | undefined =>
-  D.find((z) => z.ref && !AUTOR.test(z.ref) && z.amt === amt && z.method === method && dd(z.date, date) <= 1 && !claimed.has(z.id));
+/* ext = 截图带的 PayPay 取引番号。两边番号都有且不同 → 是两笔不同的交易(比如昨天今天同一家店各付 ¥1,000),不能当重复 */
+const digits = (v: unknown): string => String(v ?? '').replace(/\D/g, '');
+export const stmtOf = (D: Entry[], amt: number, date: string, method: string, claimed: Set<Tx['id']>, ext?: string | null): Entry | undefined =>
+  D.find((z) => z.ref && !AUTOR.test(z.ref) && z.amt === amt && z.method === method && dd(z.date, date) <= 1 && !claimed.has(z.id)
+    && !(ext && String(z.ref).startsWith('pp:') && digits(z.ref) && digits(ext) && digits(z.ref) !== digits(ext)));
 
 /* 应该删掉的自动记账的 id(它们在明细里已经有了) */
 export function dedupAutoIds(D: Entry[]): Set<Tx['id']> {
