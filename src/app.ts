@@ -787,7 +787,7 @@ function autoRefund(date,amt,note,ref,method,byRef){
  /* PayPay 的退款和原消费用同一个取引番号 → 按番号精确对上;没有番号的(乐天卡)才退而求其次:同店同额且只有一笔候选 */
  const rr=ref+':rf';if(!(amt>0))return false;if(D.some(x=>x.ref===rr))return 'dup';
  const done=new Set(D.filter(x=>x.rf).map(x=>x.rf));let c;
- if(byRef){const o=D.find(x=>x.ref===ref&&!x.rf);c=o&&o.amt>=amt&&!done.has(o.id)?[o]:[]}
+ if(byRef){const o=D.find(x=>x.ref===ref&&!x.rf);c=o&&!done.has(o.id)?[o]:[]}
  else{if(D.some(x=>x.ref===ref))return false;const k=pkey(note);if(k.length<3)return false;const t=new Date(date).getTime();
   c=D.filter(x=>x.amt===amt&&x.date<=date&&!x.rf&&!done.has(x.id)&&(t-new Date(x.date).getTime())<90*864e5&&pkey(x.note)===k)}
  if(c.length!==1)return false;
@@ -1186,7 +1186,7 @@ function apMethod(c){const s=mkey(c);
  const h=s&&pmSrc().find(m=>{const n=mkey(m[1]);return m[0]!=='cash'&&m[0]!=='paypay'&&m[0]!=='bank'&&n&&(s.includes(n)||n.includes(s))});
  return h?h[0]:vm('card')}
 /* 自动记的那笔,如果已经有从明细导入的同一笔(同金额、同支付方式、日期差 ≤1 天)→ 以导入的为准,不重复记 */
-const stmtOf=(amt,date,method,claimed,ext)=>stmtOfIn(D,amt,date,method,claimed,ext);
+const stmtOf=(amt,date,method,claimed,ext,note)=>stmtOfIn(D,amt,date,method,claimed,ext,note);
 function dedupAuto(){const rm=dedupAutoIds(D);if(rm.size){D=D.filter(x=>!rm.has(x.id));save()}return rm.size}
 /* 资产截图:已关联的直接更新市值;第一次出现的来源先放进待确认,让你选更新哪一项 */
 /* 收入查重:同一天、同金额、同一个人(备注)就算同一笔(截图没读到取引番号时也能认出来) */
@@ -1265,9 +1265,9 @@ async function pullInbox(){
    const pt=pplOf(note);
    if(pt==='aa'){if(!D.some(z=>z.ref===ref||(z.amt===-r.amt&&z.date===date&&pkey(z.note)===pkey(note))))D.push({id:nid(),amt:-r.amt,method:vm('paypay'),cat:'餐饮',note,date,ref,aa:1});n++;return}
    const ex=incDup(r.amt,date,note);if(ex){if(r.ext&&!(ex.ref||'').startsWith('pp:'))ex.ref=ref;return}
-   A.inc.push({id:nid(),amt:r.amt,note,date,ref,...(pt==='px'?{px:1}:{})});inN++;return}const ref=r.src==='ml'&&r.ext?'ml:'+r.ext:r.src==='pp'?(r.ext?'pp:'+r.ext:'ss:'+r.id):'ap:'+r.id;if(D.some(x=>x.ref===ref))return;
+   A.inc.push({id:nid(),amt:r.amt,note,date,ref,...(pt==='px'?{px:1}:{})});inN++;return}const ref=r.src==='ml'&&r.ext?'ml:'+r.ext:r.src==='pp'?(r.ext?'pp:'+r.ext:'ss:'+r.id):'ap:'+r.id;if(D.some(x=>x.ref===ref||(ref.startsWith('pp:')&&x.ref&&x.ref.startsWith('pp:')&&rnum(x.ref)===rnum(ref))))return;
   const date=ymd(new Date(r.at)),method=apMethod(r.card),note=(r.merchant||'').normalize('NFKC').trim();
-  const sm=stmtOf(r.amt,date,method,claimed,r.src==='pp'?r.ext:null);if(sm){claimed.add(sm.id);return}
+  const sm=stmtOf(r.amt,date,method,claimed,r.src==='pp'?r.ext:null,r.merchant);if(sm){claimed.add(sm.id);return}
   const ex=D.find(z=>!z.ref&&!z.rid&&z.amt===r.amt&&z.date===date&&z.method===method&&!claimed.has(z.id));
   if(ex){claimed.add(ex.id);linkManual(ex,ref,note);if(ref.startsWith('pp:'))ex.via='ss';return}
   /* 同一笔被 Apple Pay 和邮件各报了一次(比如钱包里也勾了 PayPay 卡)→ 只记一次 */

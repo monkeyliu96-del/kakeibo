@@ -146,3 +146,17 @@ describe('stmtOf:截图的取引番号和明细不同 → 是两笔', () => {
     expect(stmtOf([csv], 1000, '2026-12-22', 'paypay', new Set())).toBe(csv);
   });
 });
+
+describe('stmtOf:海外消费允许汇率误差', () => {
+  const csv = { id: 7, amt: 4167, method: 'card', date: '2026-12-25', ref: 'pp:PPCD_A_2026122515230200241388', note: 'WEIXIN*PANDUO PLATFORM' } as Entry;
+  it('邮件估算 4013 ≈ 明细 4167(差 3.7%):当成同一笔', () => {
+    expect(stmtOf([csv], 4013, '2026-12-25', 'card', new Set(), null, 'Visa海外加盟店')).toBe(csv);
+  });
+  it('国内商户或差太多:不放宽', () => {
+    expect(stmtOf([csv], 4013, '2026-12-25', 'card', new Set(), null, 'ファミリーマート')).toBeUndefined();
+    expect(stmtOf([csv], 3000, '2026-12-25', 'card', new Set(), null, 'Visa海外加盟店')).toBeUndefined();
+  });
+  it('取引番号加不加 PPCD_A_ 前缀都当成同一个番号', () => {
+    expect(stmtOf([csv], 4167, '2026-12-25', 'card', new Set(), '2026122515230200241388')).toBe(csv);
+  });
+});
